@@ -5,7 +5,7 @@
 //! prevent a last broadcaster from grinding known secret contributions to bias the public key.
 
 use crate::keygen::Parameters;
-use ark_ec::{AffineRepr, CurveGroup};
+use ark_ec::{AffineRepr, CurveConfig, CurveGroup};
 use ark_ff::{PrimeField, UniformRand};
 use ark_serialize::{CanonicalSerialize, CompressedChecked, Valid};
 use rand::{CryptoRng, Rng};
@@ -117,8 +117,8 @@ impl<C: CurveGroup> SchnorrZkProof<C> {
         );
 
         let v = (C::generator() * self.z) - self.big_r.0 - (*public * c);
-        let v = v.into_affine().clear_cofactor();
-        v.is_zero()
+        // multiply by the full cofactor of the curve (`COFACTOR`), which clears any small-order component
+        v.mul_bigint(<C::Config as CurveConfig>::COFACTOR).is_zero()
     }
 }
 
@@ -149,30 +149,37 @@ pub(crate) fn proof_context(
 }
 
 #[cfg(test)]
+#[path = "schnorr"]
+#[allow(
+    unused_attributes,
+    reason = "`path` is unused when no curve feature mounts a suite"
+)]
 mod tests {
-    use super::*;
-    use crate::{Affine, Curve, ScalarField};
-    use ark_ec::PrimeGroup;
-    use rand::thread_rng;
+    //! Schnorr proof tests, mounted once per enabled curve (see `crate::test_curves`).
 
-    #[test]
-    fn basic_schnorr_nizk() {
-        let mut rng = thread_rng();
-        let idx = NonZeroU16::new(1).expect("non-zero");
-        let secret = ScalarField::rand(&mut rng);
-        let public = (Affine::generator() * secret).into_affine();
-        let nizk = SchnorrZkProof::<Curve>::new(b"test", idx, &secret, &public, &[], &mut rng);
-        assert!(nizk.verify(b"test", idx, &public, &[]));
-        assert!(!nizk.verify(b"other session", idx, &public, &[]));
+    #[cfg(feature = "babyjubjub")]
+    #[path = "."]
+    mod babyjubjub {
+        use crate::test_curves::babyjubjub as curve;
+
+        #[path = "tests.rs"]
+        #[allow(
+            clippy::duplicate_mod,
+            reason = "the shared suite is mounted once per enabled curve"
+        )]
+        mod suite;
     }
 
-    #[test]
-    fn basic_schnorr_nizk_invalid() {
-        let mut rng = thread_rng();
-        let idx = NonZeroU16::new(1).expect("non-zero");
-        let secret = ScalarField::rand(&mut rng);
-        let public = (Affine::generator() * secret + Curve::generator()).into_affine();
-        let nizk = SchnorrZkProof::<Curve>::new(b"test", idx, &secret, &public, &[], &mut rng);
-        assert!(!nizk.verify(b"test", idx, &public, &[]));
+    #[cfg(feature = "jubjub")]
+    #[path = "."]
+    mod jubjub {
+        use crate::test_curves::jubjub as curve;
+
+        #[path = "tests.rs"]
+        #[allow(
+            clippy::duplicate_mod,
+            reason = "the shared suite is mounted once per enabled curve"
+        )]
+        mod suite;
     }
 }

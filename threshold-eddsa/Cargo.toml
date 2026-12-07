@@ -1,0 +1,39 @@
+[package]
+name = "taceo-threshold-eddsa"
+version = "0.1.0"
+edition.workspace = true
+# Higher than the workspace MSRV: `taceo-ark-serde-compat` 0.6 requires 1.90.
+rust-version = "1.90"
+description = "A threshold EdDSA signature scheme implementation over twisted Edwards curves (Baby Jubjub, Jubjub) using Frost3 and Poseidon2, useful for SNARK-friendliness."
+readme = "./README.md"
+repository.workspace = true
+license.workspace = true
+publish = false
+
+[dependencies]
+ark-ed-on-bls12-381 = { workspace = true, optional = true }
+ark-babyjubjub = { package = "taceo-ark-babyjubjub", path = "../ark-babyjubjub", version = "0.6.0", optional = true }
+blake3 = { workspace = true }
+ark-ec = { workspace = true }
+ark-ff = { workspace = true }
+ark-serde-compat = { workspace = true }
+ark-serialize = { workspace = true, features = ["serde", "std"] }
+eddsa = { package = "taceo-eddsa", path = "../eddsa", version = "0.1.0", default-features = false }
+eyre = { workspace = true }
+itertools = { workspace = true }
+rand = { workspace = true }
+serde = { workspace = true, features = ["derive"] }
+thiserror = { workspace = true }
+zeroize = { workspace = true }
+
+[lints]
+workspace = true
+
+[features]
+default = ["babyjubjub", "jubjub"]
+babyjubjub = ["dep:ark-babyjubjub", "eddsa/babyjubjub"]
+jubjub = ["dep:ark-ed-on-bls12-381", "eddsa/jubjub"]
+
+[dev-dependencies]
+ciborium = "0.2"
+serde_json = "1"

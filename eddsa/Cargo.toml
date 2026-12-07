@@ -1,0 +1,40 @@
+[package]
+name = "taceo-eddsa"
+version = "0.1.0"
+edition.workspace = true
+# Higher than the workspace MSRV: `taceo-ark-serde-compat` 0.6 requires 1.90.
+rust-version = "1.90"
+description = "An EdDSA signature scheme implementation over twisted Edwards curves (Baby Jubjub, Jubjub) using Poseidon2, useful for SNARK-friendliness."
+readme = "./README.md"
+repository.workspace = true
+license.workspace = true
+publish = true
+
+[lib]
+name = "eddsa"
+
+[dependencies]
+ark-babyjubjub = { package = "taceo-ark-babyjubjub", path = "../ark-babyjubjub", version = "0.6.0", optional = true }
+ark-ec = { workspace = true }
+ark-ed-on-bls12-381 = { workspace = true, optional = true }
+ark-ff = { workspace = true }
+ark-serde-compat = { workspace = true }
+ark-serialize = { workspace = true }
+blake3 = { workspace = true }
+eyre = { workspace = true }
+poseidon2 = { package = "taceo-poseidon2", path = "../poseidon2", version = "0.3.1", default-features = false, features = ["t8"], optional = true }
+rand = { workspace = true }
+serde = { workspace = true, features = ["derive"] }
+zeroize = { workspace = true }
+
+[features]
+default = ["babyjubjub", "jubjub"]
+babyjubjub = ["dep:ark-babyjubjub", "dep:poseidon2", "poseidon2/bn254"]
+jubjub = ["dep:ark-ed-on-bls12-381", "dep:poseidon2", "poseidon2/bls12-381"]
+
+[lints]
+workspace = true
+
+[dev-dependencies]
+ciborium = "0.2"
+serde_json = "1"

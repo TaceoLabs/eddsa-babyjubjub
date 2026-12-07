@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+Renamed from `taceo-eddsa-babyjubjub`; earlier entries below refer to that crate.
+
 ## [0.6.1](https://github.com/TaceoLabs/eddsa-babyjubjub/compare/taceo-eddsa-babyjubjub-v0.6.0...taceo-eddsa-babyjubjub-v0.6.1)
 
 ### ⛰️ Features

@@ -16,6 +16,10 @@ use std::num::NonZeroU16;
 ///
 /// Vector of Lagrange coefficients for each party.
 #[cfg(test)]
+#[allow(
+    dead_code,
+    reason = "only the curve test suites use it, and none is mounted without a curve feature"
+)]
 pub fn lagrange_from_coeff<F: PrimeField + From<T>, T: Copy + Eq>(coeffs: &[T]) -> Vec<F> {
     let num = coeffs.len();
     let mut res = Vec::with_capacity(num);

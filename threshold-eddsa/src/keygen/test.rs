@@ -1,8 +1,13 @@
 //! End-to-end tests for the distributed key generation protocol, covering the DKG on its own as
 //! well as creating a signature with the resulting key shares.
 
+use super::{
+    curve::*,
+    tests::{
+        nz, reconstruct_random_pointshares, reconstruct_random_shares, test_threshold_eddsa_inner,
+    },
+};
 use crate::{
-    Affine, BaseField, Curve,
     key_share::DLogShareShamir,
     keygen::{
         Parameters,
@@ -10,13 +15,10 @@ use crate::{
         round1::{RoundOne, RoundOneBroadcast},
         round2::RoundTwo,
     },
-    tests::{
-        nz, reconstruct_random_pointshares, reconstruct_random_shares, test_threshold_eddsa_inner,
-    },
 };
 use ark_ec::{AffineRepr, CurveGroup};
 use ark_ff::{One, UniformRand};
-use eddsa_babyjubjub::EdDSAPublicKey;
+use eddsa::EdDSAPublicKey;
 use rand::{CryptoRng, Rng};
 use std::num::NonZeroU16;
 
@@ -428,7 +430,7 @@ fn invalid_private_share_returns_culprit_and_prevents_finalization() {
     let mut invalid = states[1]
         .get_party_communication(nz(1))
         .expect("share for participant one");
-    invalid.secret_share += crate::ScalarField::one();
+    invalid.secret_share += ScalarField::one();
     let valid = states[2]
         .get_party_communication(nz(1))
         .expect("share for participant one");
@@ -491,12 +493,12 @@ fn equal_constant_commitments_require_independent_participant_proofs() {
     let context = b"keygen test: independently proven equal constants";
     let mut receiver =
         RoundOne::<Curve>::new(params, nz(1), context, &mut rng).expect("valid DKG party");
-    let constant = crate::ScalarField::from(5_u64);
+    let constant = ScalarField::from(5_u64);
     let proof_context = proof_context(b"PEDPOP_DKG_V1", context, &[params]);
     for party in [nz(2), nz(3)] {
         let commitments = vec![
             (Affine::generator() * constant).into_affine(),
-            (Affine::generator() * crate::ScalarField::from(party.get())).into_affine(),
+            (Affine::generator() * ScalarField::from(party.get())).into_affine(),
         ];
         let nizk = SchnorrZkProof::new(
             &proof_context,

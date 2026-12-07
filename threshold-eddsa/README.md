@@ -1,8 +1,8 @@
-# Threshold EdDSA over Baby Jubjub
+# Threshold EdDSA over Baby Jubjub and Jubjub
 
 Threshold signing, distributed key generation, and key resharing for the
-Poseidon2-based Baby Jubjub EdDSA implementation in
-[`taceo-eddsa-babyjubjub`](../eddsa-babyjubjub).
+Poseidon2-based EdDSA implementation over Baby Jubjub and Jubjub in
+[`taceo-eddsa`](../eddsa).
 
 The signing protocol is an adaptation of **FROST3**, the semi-interactive
 threshold Schnorr construction described in
@@ -44,12 +44,38 @@ complaint round.
   reconstructing the signing key.
 - Serde support for protocol messages and zeroization of secret state on drop.
 
-The package name is `taceo-threshold-eddsa-babyjubjub`. The crate currently
-requires Rust 1.90 or newer.
+The package name is `taceo-threshold-eddsa` and the library is
+`taceo_threshold_eddsa`. It was previously named
+`taceo-threshold-eddsa-babyjubjub` and supported Baby Jubjub only. The crate
+currently requires Rust 1.90 or newer.
 
 ```toml
 [dependencies]
-taceo-threshold-eddsa-babyjubjub = "0.1"
+taceo-threshold-eddsa = "0.1"
+```
+
+## Curves
+
+The protocol types are generic over the curve, selected by a type parameter
+implementing `eddsa::EdDSACurve`. Two curves are supported, each behind a
+feature flag, and both features are enabled by default:
+
+| Curve | Feature |
+| --- | --- |
+| Baby Jubjub (BN254 scalar field) | `babyjubjub` |
+| Jubjub (BLS12-381 scalar field) | `jubjub` |
+
+The crate builds with either feature alone or with neither. For each enabled
+curve, the modules `taceo_threshold_eddsa::babyjubjub` and
+`taceo_threshold_eddsa::jubjub` provide the aliases `Config`, `BaseField`,
+`ScalarField`, `Affine`, `Curve`, `Session`, `SigShare`, `PartialCommitments`,
+`Commitments` and `KeyShare`. `Curve` is the projective curve type that
+distributed key generation and resharing are instantiated with.
+
+```rust,ignore
+use taceo_threshold_eddsa::jubjub::{Session, PartialCommitments, Commitments, KeyShare};
+// `Session` is `EdDSASession<ark_ed_on_bls12_381::JubjubConfig>`, and so on.
+// For Baby Jubjub use `taceo_threshold_eddsa::babyjubjub` instead.
 ```
 
 ## Network requirements
@@ -133,7 +159,7 @@ Low-Dimensional Vector Representation (LDVR) problem. This recommendation applie
 to the full committee, including participants not selected for a particular
 signing session, and is not enforced by the API. The draft's security rationale
 is specific to secp256k1; establishing the corresponding adaptive-security
-guarantees for Baby Jubjub requires a separate analysis.
+guarantees for Baby Jubjub or Jubjub requires a separate analysis.
 
 Commitments and signature shares carry party IDs, and public-key shares used
 for identifiable abort are supplied in a `BTreeMap<NonZeroU16, Affine>`. The map must
@@ -178,14 +204,22 @@ abort on crossed sessions that a unique per-session context provides.
 
 ### Side-channel limitations
 
-The Baby Jubjub implementation uses arkworks curve and field arithmetic.
-`taceo-ark-babyjubjub` replaces the arkworks scalar multiplication with a
-Montgomery ladder that performs the same sequence of group operations for every
-scalar, but this is a best-effort mitigation: the arkworks 0.6 field arithmetic
-underneath is not constant-time, and the ladder's masked selects are not
-guaranteed to survive compilation as branch-free code. Consequently, this
-crate must not be treated as resistant to local timing, cache, branch-trace,
-power, or similar side-channel attackers. Deploy it only where that threat is
+The implementation uses arkworks curve and field arithmetic, and the two curves
+differ in how scalar multiplication treats secret scalars.
+
+- Baby Jubjub: `taceo-ark-babyjubjub` replaces the arkworks scalar
+  multiplication with a Montgomery ladder that performs the same sequence of
+  group operations for every scalar. This is a best-effort mitigation: the
+  arkworks 0.6 field arithmetic underneath is not constant-time, and the
+  ladder's masked selects are not guaranteed to survive compilation as
+  branch-free code.
+- Jubjub: `ark-ed-on-bls12-381` uses the default arkworks double-and-add, which
+  is variable time, so the running time of signing and key generation depends on
+  the secret scalars.
+
+Consequently, this crate must not be treated as resistant to local timing,
+cache, branch-trace, power, or similar side-channel attackers, and on Jubjub
+not even in the best-effort sense. Deploy it only where that threat is
 excluded or use a separately reviewed constant-time arithmetic backend.
 
 ## Distributed key generation
@@ -307,8 +341,12 @@ these are old-committee indices, whereas `pk_shares` is keyed by new-party index
 
 ## Outputs and interoperability
 
-DKG and reshare return `keygen::finished::Finished<C>`. For Baby Jubjub, use
-`ark_babyjubjub::EdwardsProjective` as `C`. Its `sk_share` can be converted into
+DKG and reshare return `keygen::finished::Finished<C>`, where `C` is the
+projective group of the curve, available as the alias `babyjubjub::Curve` or
+`jubjub::Curve` (`ark_babyjubjub::EdwardsProjective` for Baby Jubjub and
+`ark_ed_on_bls12_381::EdwardsProjective` for Jubjub); pass it as the type
+parameter when starting key generation (`keygen::round1::RoundOne<Curve>`) or
+resharing. Its `sk_share` can be converted into
 `key_share::DLogShareShamir` for signing by binding the share to its party
 ID, total party count, and threshold; `pk` and `pk_shares` supply the public
 values required for verification and identifiable abort.
@@ -342,7 +380,7 @@ contribution and investigate its cause before deciding which participants to
 include in a fresh run.
 
 The final threshold signature is an
-`eddsa_babyjubjub::EdDSASignature` and is verified exactly like a regular
+`eddsa::EdDSASignature<Config>` for the curve used and is verified exactly like a regular
 signature:
 
 ```rust,ignore

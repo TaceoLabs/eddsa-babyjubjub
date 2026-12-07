@@ -28,3 +28,6 @@ default = []
 asm = ["ark-ff/asm"]
 r1cs = ["ark-r1cs-std"]
 std = ["ark-bn254/std", "ark-ec/std", "ark-ff/std", "ark-std/std"]
+
+# Intentionally empty: this crate does not opt into the workspace lints.
+[lints]

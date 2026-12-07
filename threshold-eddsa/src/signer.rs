@@ -8,33 +8,54 @@
 //! Secret randomness is never clonable, and the `Debug` implementation of session types redacts it to avoid accidental leakage.
 
 use crate::{
-    Affine, BaseField, ScalarField, aggregator::EdDSACommitments,
-    internal::binding::CombineTwoNonceRandomnessArgs, key_share::DLogShareShamir,
+    aggregator::EdDSACommitments, internal::binding::CombineTwoNonceRandomnessArgs,
+    key_share::DLogShareShamir,
 };
-use ark_ec::{AffineRepr, CurveGroup};
+use ark_ec::{AffineRepr, CurveGroup, twisted_edwards::Affine};
 use ark_ff::UniformRand;
-use ark_serde_compat::babyjubjub;
+use eddsa::EdDSACurve;
 use rand::{CryptoRng, Rng};
 use serde::{Deserialize, Serialize};
-use std::num::NonZeroU16;
+use std::{fmt, num::NonZeroU16};
 use zeroize::{ZeroizeOnDrop, Zeroizing};
 
 /// Per-party commitments to the distributed `EdDSA` signature protocol.
 ///
 /// Each party sends these commitments, which consist of a split of the actual response and nonce splits, for aggregation and creation of the global challenge hash.
-#[derive(Debug, Clone, Serialize, Deserialize)]
-pub struct PartialEdDSACommitments {
+#[derive(Serialize, Deserialize)]
+#[serde(bound = "")]
+pub struct PartialEdDSACommitments<C: EdDSACurve> {
     /// The claimed ID of the party that created this commitment.
     pub(crate) party_id: NonZeroU16,
-    #[serde(with = "babyjubjub::affine")]
+    #[serde(with = "eddsa::point_serde::affine")]
     /// The share of G*d, the first part of the two-nonce commitment to the randomness r = d + e*b
-    pub(crate) d: Affine,
-    #[serde(with = "babyjubjub::affine")]
+    pub(crate) d: Affine<C>,
+    #[serde(with = "eddsa::point_serde::affine")]
     /// The share of G*e, the second part of the two-nonce commitment to the randomness r = d + e*b
-    pub(crate) e: Affine,
+    pub(crate) e: Affine<C>,
 }
 
-impl PartialEdDSACommitments {
+impl<C: EdDSACurve> fmt::Debug for PartialEdDSACommitments<C> {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("PartialEdDSACommitments")
+            .field("party_id", &self.party_id)
+            .field("d", &self.d)
+            .field("e", &self.e)
+            .finish()
+    }
+}
+
+impl<C: EdDSACurve> Clone for PartialEdDSACommitments<C> {
+    fn clone(&self) -> Self {
+        Self {
+            party_id: self.party_id,
+            d: self.d,
+            e: self.e,
+        }
+    }
+}
+
+impl<C: EdDSACurve> PartialEdDSACommitments<C> {
     /// Return the party ID carried by this commitment.
     #[must_use]
     pub fn party_id(&self) -> NonZeroU16 {
@@ -44,14 +65,30 @@ impl PartialEdDSACommitments {
 
 /// Individual party's signature share for the `EdDSA` signature protocol.
 /// Carries a response share for the signature.
-#[derive(Debug, Clone, Serialize, Deserialize)]
-pub struct EdDSASigShare(
+#[derive(Serialize, Deserialize)]
+#[serde(bound = "")]
+pub struct EdDSASigShare<C: EdDSACurve>(
     pub(crate) NonZeroU16,
     // The share of the response s.
-    #[serde(with = "ark_serde_compat::field")] pub(crate) ScalarField,
+    #[serde(with = "ark_serde_compat::field")] pub(crate) C::ScalarField,
 );
 
-impl EdDSASigShare {
+impl<C: EdDSACurve> fmt::Debug for EdDSASigShare<C> {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_tuple("EdDSASigShare")
+            .field(&self.0)
+            .field(&self.1)
+            .finish()
+    }
+}
+
+impl<C: EdDSACurve> Clone for EdDSASigShare<C> {
+    fn clone(&self) -> Self {
+        Self(self.0, self.1)
+    }
+}
+
+impl<C: EdDSACurve> EdDSASigShare<C> {
     /// Return the party ID bound into this signature share.
     #[must_use]
     pub fn party_id(&self) -> NonZeroU16 {
@@ -68,16 +105,16 @@ impl EdDSASigShare {
 /// `Debug` implementation redacts the secret nonces so they are not printed by accident.
 /// The `sign_round` method consumes the session.
 #[derive(ZeroizeOnDrop)]
-pub struct EdDSASession {
+pub struct EdDSASession<C: EdDSACurve> {
     // The party ID is public, only the two nonces are secrets.
     #[zeroize(skip)]
     pub(crate) party_id: NonZeroU16,
-    pub(crate) d: ScalarField,
-    pub(crate) e: ScalarField,
+    pub(crate) d: C::ScalarField,
+    pub(crate) e: C::ScalarField,
 }
 
-impl std::fmt::Debug for EdDSASession {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+impl<C: EdDSACurve> fmt::Debug for EdDSASession<C> {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.debug_struct("EdDSASession")
             .field("party_id", &self.party_id)
             .field("d", &"<redacted>")
@@ -86,18 +123,17 @@ impl std::fmt::Debug for EdDSASession {
     }
 }
 
-impl EdDSASession {
+impl<C: EdDSACurve> EdDSASession<C> {
     /// Computes commitments to two random values `d_share` and `e_share`, which will be the shares of the randomness used in the `EdDSA` signature.
     /// The result is meant to be sent to one accumulating party (i.e., the aggregator) who combines all the shares of all parties and creates the challenge hash.
     pub fn pre_round(
         party_id: NonZeroU16,
         rng: &mut (impl CryptoRng + Rng),
-    ) -> (Self, PartialEdDSACommitments) {
-        let d_share: ark_ff::Fp<ark_ff::MontBackend<ark_babyjubjub::FrConfig, 4>, 4> =
-            ScalarField::rand(rng);
-        let e_share = ScalarField::rand(rng);
-        let d = (Affine::generator() * d_share).into_affine();
-        let e = (Affine::generator() * e_share).into_affine();
+    ) -> (Self, PartialEdDSACommitments<C>) {
+        let d_share = C::ScalarField::rand(rng);
+        let e_share = C::ScalarField::rand(rng);
+        let d = (Affine::<C>::generator() * d_share).into_affine();
+        let e = (Affine::<C>::generator() * e_share).into_affine();
         let comm = PartialEdDSACommitments { party_id, d, e };
 
         let session = EdDSASession {
@@ -130,10 +166,10 @@ impl EdDSASession {
     pub fn sign_round(
         self,
         context: &[u8],
-        x_share: &DLogShareShamir,
-        message: BaseField,
-        challenge_input: EdDSACommitments,
-    ) -> eyre::Result<EdDSASigShare> {
+        x_share: &DLogShareShamir<C>,
+        message: C::BaseField,
+        challenge_input: EdDSACommitments<C>,
+    ) -> eyre::Result<EdDSASigShare<C>> {
         let EdDSACommitments {
             d,
             e,
@@ -141,7 +177,7 @@ impl EdDSASession {
         } = challenge_input;
         let public_key = x_share.public_key();
         let parties = &contributing_parties;
-        EdDSACommitments::validate_party_ids(parties)?;
+        EdDSACommitments::<C>::validate_party_ids(parties)?;
         if x_share.party_id > x_share.number_of_parties
             || x_share.threshold.get() < 2
             || x_share.threshold > x_share.number_of_parties
@@ -164,7 +200,7 @@ impl EdDSASession {
             eyre::bail!("signing set does not contain this party");
         }
         let lagrange_coefficient =
-            crate::internal::lagrange::single_lagrange_from_coeff::<ScalarField, _>(
+            crate::internal::lagrange::single_lagrange_from_coeff::<C::ScalarField, _>(
                 x_share.party_id.get(),
                 parties.iter().map(|party| party.get()),
             );
@@ -180,10 +216,10 @@ impl EdDSASession {
             });
 
         // Recompute the challenge hash to ensure the challenge is well-formed.
-        let c = eddsa_babyjubjub::challenge_hash(message, r, public_key.pk);
+        let c = eddsa::challenge_hash(message, r, public_key.pk);
 
-        // The following modular reduction in convert_base_to_scalar is required in rust to perform the scalar multiplications. Using all 254 bits of the base field in a double/add ladder would apply this reduction implicitly. We show in the docs of convert_base_to_scalar why this does not introduce a bias when applied to a uniform element of the base field.
-        let c_ = eddsa_babyjubjub::convert_base_to_scalar(c);
+        // The following modular reduction in convert_base_to_scalar is required in rust to perform the scalar multiplications. Using all bits of the base field element in a double/add ladder would apply this reduction implicitly. We show in the docs of convert_base_to_scalar why this does not introduce a bias when applied to a uniform element of the base field.
+        let c_ = eddsa::convert_base_to_scalar::<C>(c);
         // s = d + b * e + lambda * c * x, with every secret intermediate erased or overwritten
         let mut key_term = Zeroizing::new(x_share.value);
         *key_term *= lagrange_coefficient * c_;
