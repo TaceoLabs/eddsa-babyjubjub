@@ -9,7 +9,7 @@ use ark_ec::AffineRepr;
 use ark_ff::Zero;
 use ark_serde_compat::babyjubjub;
 use ark_serialize::Valid;
-use eddsa_babyjubjub::EdDSAPublicKey;
+use eddsa::EdDSAPublicKey;
 use serde::{Deserialize, Deserializer, Serialize, de::Error as _};
 use std::num::NonZeroU16;
 use zeroize::ZeroizeOnDrop;

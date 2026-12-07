@@ -16,7 +16,7 @@ use crate::{
 };
 use ark_ec::{AffineRepr, CurveGroup};
 use ark_ff::{One, UniformRand};
-use eddsa_babyjubjub::EdDSAPublicKey;
+use eddsa::EdDSAPublicKey;
 use rand::{CryptoRng, Rng};
 use std::num::NonZeroU16;
 

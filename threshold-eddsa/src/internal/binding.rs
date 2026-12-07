@@ -14,7 +14,7 @@ use crate::{Affine, BaseField, ScalarField};
 use ark_ec::CurveGroup;
 use ark_ff::PrimeField;
 use ark_serialize::CanonicalSerialize;
-use eddsa_babyjubjub::EdDSAPublicKey;
+use eddsa::EdDSAPublicKey;
 use std::num::NonZeroU16;
 
 pub(crate) const FROST_3_NONCE_COMBINER_LABEL: &[u8] = b"FROST_3_NONCE_COMBINER";

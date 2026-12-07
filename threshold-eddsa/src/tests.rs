@@ -7,7 +7,7 @@ use crate::{
 };
 use ark_ec::{AffineRepr, CurveGroup};
 use ark_ff::{One, PrimeField, UniformRand, Zero};
-use eddsa_babyjubjub::EdDSAPublicKey;
+use eddsa::EdDSAPublicKey;
 use rand::{CryptoRng, Rng, seq::IteratorRandom};
 use std::{collections::BTreeMap, num::NonZeroU16};
 

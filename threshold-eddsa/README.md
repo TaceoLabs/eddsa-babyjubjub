@@ -2,7 +2,7 @@
 
 Threshold signing, distributed key generation, and key resharing for the
 Poseidon2-based Baby Jubjub EdDSA implementation in
-[`taceo-eddsa-babyjubjub`](../eddsa-babyjubjub).
+[`taceo-eddsa`](../eddsa).
 
 The signing protocol is an adaptation of **FROST3**, the semi-interactive
 threshold Schnorr construction described in
@@ -44,12 +44,12 @@ complaint round.
   reconstructing the signing key.
 - Serde support for protocol messages and zeroization of secret state on drop.
 
-The package name is `taceo-threshold-eddsa-babyjubjub`. The crate currently
+The package name is `taceo-threshold-eddsa`. The crate currently
 requires Rust 1.90 or newer.
 
 ```toml
 [dependencies]
-taceo-threshold-eddsa-babyjubjub = "0.1"
+taceo-threshold-eddsa = "0.1"
 ```
 
 ## Network requirements
@@ -342,7 +342,7 @@ contribution and investigate its cause before deciding which participants to
 include in a fresh run.
 
 The final threshold signature is an
-`eddsa_babyjubjub::EdDSASignature` and is verified exactly like a regular
+`eddsa::EdDSASignature` and is verified exactly like a regular
 signature:
 
 ```rust,ignore

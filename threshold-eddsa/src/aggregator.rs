@@ -15,7 +15,7 @@ use ark_ec::{AffineRepr, CurveGroup};
 use ark_ff::{AdditiveGroup, Zero};
 use ark_serde_compat::babyjubjub;
 use ark_serialize::Valid;
-use eddsa_babyjubjub::{EdDSAPublicKey, EdDSASignature};
+use eddsa::{EdDSAPublicKey, EdDSASignature};
 use itertools::izip;
 use serde::{Deserialize, Deserializer, Serialize, de::Error as _};
 use std::{collections::BTreeMap, num::NonZeroU16};
@@ -187,10 +187,10 @@ impl EdDSACommitments {
             });
 
         // Recompute the challenge hash to ensure the challenge is well-formed.
-        let c = eddsa_babyjubjub::challenge_hash(message, r, public_key.pk);
+        let c = eddsa::challenge_hash(message, r, public_key.pk);
 
         // The following modular reduction in convert_base_to_scalar is required in rust to perform the scalar multiplications. Using all 254 bits of the base field in a double/add ladder would apply this reduction implicitly. We show in the docs of convert_base_to_scalar why this does not introduce a bias when applied to a uniform element of the base field.
-        let c_ = eddsa_babyjubjub::convert_base_to_scalar(c);
+        let c_ = eddsa::convert_base_to_scalar(c);
 
         // For identifiable abort, we check the contribution of all parties
         let mut cheating_parties = Vec::new();
@@ -319,7 +319,7 @@ impl<'de> Deserialize<'de> for EdDSACommitments {
     }
 }
 
-// This is modelled after the `verify` function in `eddsa-babyjubjub/src/lib.rs`, but it takes the
+// This is modelled after the `verify` function in `eddsa/src/lib.rs`, but it takes the
 // challenge as input. The range check on `s` from that function is omitted: `s` is a
 // `ScalarField` element here, so it is canonical by construction, and there is no circom
 // counterpart to mirror.

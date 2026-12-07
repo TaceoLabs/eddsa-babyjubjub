@@ -2,9 +2,9 @@
 resolver = "3"
 members = [
     "ark-babyjubjub",
-    "eddsa-babyjubjub",
+    "eddsa",
     "poseidon2",
-    "threshold-eddsa-babyjubjub",
+    "threshold-eddsa",
 ]
 
 [workspace.package]
