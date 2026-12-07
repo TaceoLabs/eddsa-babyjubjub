@@ -10,7 +10,7 @@
 //! participants that disagree on it derive different binding factors, so the session aborts
 //! instead of producing a signature.
 
-use crate::{Affine, BaseField, ScalarField};
+use crate::{Affine, BaseField, Config, ScalarField};
 use ark_ec::CurveGroup;
 use ark_ff::PrimeField;
 use ark_serialize::CanonicalSerialize;
@@ -22,7 +22,7 @@ pub(crate) const FROST_3_NONCE_COMBINER_LABEL: &[u8] = b"FROST_3_NONCE_COMBINER"
 pub(crate) struct CombineTwoNonceRandomnessArgs<'a> {
     pub(crate) context: &'a [u8],
     pub(crate) message: BaseField,
-    pub(crate) public_key: EdDSAPublicKey,
+    pub(crate) public_key: EdDSAPublicKey<Config>,
     pub(crate) d: Affine,
     pub(crate) e: Affine,
     pub(crate) parties: &'a [NonZeroU16],

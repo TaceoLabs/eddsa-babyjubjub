@@ -6,14 +6,13 @@
 //! with identifiable abort, which pinpoints the parties that contributed a malformed share.
 
 use crate::{
-    Affine, BaseField, Curve, ScalarField,
+    Affine, BaseField, Config, Curve, ScalarField,
     error::{IdentifiableAbortError, MaliciousPartiesError},
     internal::binding::CombineTwoNonceRandomnessArgs,
     signer::{EdDSASigShare, PartialEdDSACommitments},
 };
 use ark_ec::{AffineRepr, CurveGroup};
 use ark_ff::{AdditiveGroup, Zero};
-use ark_serde_compat::babyjubjub;
 use ark_serialize::Valid;
 use eddsa::{EdDSAPublicKey, EdDSASignature};
 use itertools::izip;
@@ -27,10 +26,10 @@ use std::{collections::BTreeMap, num::NonZeroU16};
 /// interpolation.
 #[derive(Debug, Clone, Serialize)]
 pub struct EdDSACommitments {
-    #[serde(with = "babyjubjub::affine")]
+    #[serde(with = "eddsa::point_serde::affine")]
     /// The aggregated G*d.
     pub(crate) d: Affine,
-    #[serde(with = "babyjubjub::affine")]
+    #[serde(with = "eddsa::point_serde::affine")]
     /// The aggregated G*e.
     pub(crate) e: Affine,
     /// The parties that contributed to this commitment.
@@ -75,8 +74,8 @@ impl EdDSACommitments {
         context: &[u8],
         shares: &[EdDSASigShare],
         message: BaseField,
-        public_key: EdDSAPublicKey,
-    ) -> eyre::Result<EdDSASignature> {
+        public_key: EdDSAPublicKey<Config>,
+    ) -> eyre::Result<EdDSASignature<Config>> {
         let shares = self.ordered_shares(shares)?;
         let mut s = ScalarField::zero();
         for share in shares {
@@ -116,10 +115,10 @@ impl EdDSACommitments {
         context: &[u8],
         shares: &[EdDSASigShare],
         message: BaseField,
-        public_key: &EdDSAPublicKey,
+        public_key: &EdDSAPublicKey<Config>,
         x_share_commitments: &BTreeMap<NonZeroU16, Affine>,
         commitments: &[PartialEdDSACommitments],
-    ) -> Result<EdDSASignature, IdentifiableAbortError> {
+    ) -> Result<EdDSASignature<Config>, IdentifiableAbortError> {
         Self::validate_party_ids(&self.contributing_parties)?;
         let shares = self.ordered_shares(shares)?;
         let commitment_by_party = commitments
@@ -190,7 +189,7 @@ impl EdDSACommitments {
         let c = eddsa::challenge_hash(message, r, public_key.pk);
 
         // The following modular reduction in convert_base_to_scalar is required in rust to perform the scalar multiplications. Using all 254 bits of the base field in a double/add ladder would apply this reduction implicitly. We show in the docs of convert_base_to_scalar why this does not introduce a bias when applied to a uniform element of the base field.
-        let c_ = eddsa::convert_base_to_scalar(c);
+        let c_ = eddsa::convert_base_to_scalar::<Config>(c);
 
         // For identifiable abort, we check the contribution of all parties
         let mut cheating_parties = Vec::new();
@@ -301,9 +300,9 @@ impl<'de> Deserialize<'de> for EdDSACommitments {
     {
         #[derive(Deserialize)]
         struct Repr {
-            #[serde(with = "babyjubjub::affine")]
+            #[serde(with = "eddsa::point_serde::affine")]
             d: Affine,
-            #[serde(with = "babyjubjub::affine")]
+            #[serde(with = "eddsa::point_serde::affine")]
             e: Affine,
             #[serde(deserialize_with = "crate::internal::serde::deserialize_protocol_vec")]
             contributing_parties: Vec<NonZeroU16>,

@@ -2,7 +2,7 @@
 //! and aggregation with identifiable abort.
 
 use crate::{
-    Affine, BaseField, DLogShareShamir, EdDSACommitments, EdDSASession, ScalarField,
+    Affine, BaseField, Config, DLogShareShamir, EdDSACommitments, EdDSASession, ScalarField,
     internal::lagrange::{evaluate_poly, lagrange_from_coeff},
 };
 use ark_ec::{AffineRepr, CurveGroup};
@@ -73,7 +73,7 @@ pub(crate) fn nz(id: u16) -> NonZeroU16 {
 
 fn share<R: Rng>(
     secret: ScalarField,
-    public_key: &EdDSAPublicKey,
+    public_key: &EdDSAPublicKey<Config>,
     num_shares: usize,
     degree: usize,
     rng: &mut R,
@@ -110,7 +110,7 @@ pub(crate) fn test_threshold_eddsa_inner<R: Rng + CryptoRng>(
     cheating_positions: &[usize],
     message: BaseField,
     x_shares: &[DLogShareShamir],
-    public_key: &EdDSAPublicKey,
+    public_key: &EdDSAPublicKey<Config>,
     public_key_shares: &[Affine],
     rng: &mut R,
 ) {

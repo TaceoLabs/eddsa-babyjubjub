@@ -14,23 +14,25 @@ publish = true
 name = "eddsa"
 
 [dependencies]
-ark-babyjubjub = { package = "taceo-ark-babyjubjub", path = "../ark-babyjubjub", version = "0.6.0" }
+ark-babyjubjub = { package = "taceo-ark-babyjubjub", path = "../ark-babyjubjub", version = "0.6.0", optional = true }
 ark-ec = { workspace = true }
 ark-ff = { workspace = true }
 ark-serde-compat = { workspace = true }
 ark-serialize = { workspace = true }
 blake3 = { workspace = true }
 eyre = { workspace = true }
-poseidon2 = { package = "taceo-poseidon2", path = "../poseidon2", version = "0.3.1", default-features = false, features = [
-  "bn254",
-  "t8"
-] }
+poseidon2 = { package = "taceo-poseidon2", path = "../poseidon2", version = "0.3.1", default-features = false, features = ["t8"] }
 rand = { workspace = true }
 serde = { workspace = true, features = ["derive"] }
 zeroize = { workspace = true }
+
+[features]
+default = ["babyjubjub"]
+babyjubjub = ["dep:ark-babyjubjub", "poseidon2/bn254"]
 
 [lints]
 workspace = true
 
 [dev-dependencies]
+ciborium = "0.2"
 serde_json = "1"

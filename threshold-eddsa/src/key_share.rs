@@ -4,10 +4,9 @@
 //! logarithm of the public key, i.e., the evaluation of the sharing polynomial at the party's
 //! index.
 
-use crate::{Affine, ScalarField};
+use crate::{Affine, Config, ScalarField};
 use ark_ec::AffineRepr;
 use ark_ff::Zero;
-use ark_serde_compat::babyjubjub;
 use ark_serialize::Valid;
 use eddsa::EdDSAPublicKey;
 use serde::{Deserialize, Deserializer, Serialize, de::Error as _};
@@ -27,7 +26,7 @@ use zeroize::ZeroizeOnDrop;
 pub struct DLogShareShamir {
     #[serde(with = "ark_serde_compat::field")]
     pub(crate) value: ScalarField,
-    #[serde(with = "babyjubjub::affine")]
+    #[serde(with = "eddsa::point_serde::affine")]
     #[zeroize(skip)]
     pub(crate) public_key: Affine,
     // The committee metadata is public, only `value` is a secret.
@@ -60,7 +59,7 @@ impl DLogShareShamir {
     /// is a non-zero point in the prime-order subgroup.
     pub fn new(
         value: ScalarField,
-        public_key: &EdDSAPublicKey,
+        public_key: &EdDSAPublicKey<Config>,
         party_id: NonZeroU16,
         number_of_parties: NonZeroU16,
         threshold: NonZeroU16,
@@ -111,7 +110,7 @@ impl DLogShareShamir {
 
     /// Return the public key this share belongs to.
     #[must_use]
-    pub fn public_key(&self) -> EdDSAPublicKey {
+    pub fn public_key(&self) -> EdDSAPublicKey<Config> {
         EdDSAPublicKey {
             pk: self.public_key,
         }
@@ -133,7 +132,7 @@ impl<'de> Deserialize<'de> for DLogShareShamir {
         struct Repr {
             #[serde(with = "ark_serde_compat::field")]
             value: ScalarField,
-            #[serde(with = "babyjubjub::affine")]
+            #[serde(with = "eddsa::point_serde::affine")]
             public_key: Affine,
             party_id: NonZeroU16,
             number_of_parties: NonZeroU16,

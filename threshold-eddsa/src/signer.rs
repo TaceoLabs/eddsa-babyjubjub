@@ -8,12 +8,11 @@
 //! Secret randomness is never clonable, and the `Debug` implementation of session types redacts it to avoid accidental leakage.
 
 use crate::{
-    Affine, BaseField, ScalarField, aggregator::EdDSACommitments,
+    Affine, BaseField, Config, ScalarField, aggregator::EdDSACommitments,
     internal::binding::CombineTwoNonceRandomnessArgs, key_share::DLogShareShamir,
 };
 use ark_ec::{AffineRepr, CurveGroup};
 use ark_ff::UniformRand;
-use ark_serde_compat::babyjubjub;
 use rand::{CryptoRng, Rng};
 use serde::{Deserialize, Serialize};
 use std::num::NonZeroU16;
@@ -26,10 +25,10 @@ use zeroize::{ZeroizeOnDrop, Zeroizing};
 pub struct PartialEdDSACommitments {
     /// The claimed ID of the party that created this commitment.
     pub(crate) party_id: NonZeroU16,
-    #[serde(with = "babyjubjub::affine")]
+    #[serde(with = "eddsa::point_serde::affine")]
     /// The share of G*d, the first part of the two-nonce commitment to the randomness r = d + e*b
     pub(crate) d: Affine,
-    #[serde(with = "babyjubjub::affine")]
+    #[serde(with = "eddsa::point_serde::affine")]
     /// The share of G*e, the second part of the two-nonce commitment to the randomness r = d + e*b
     pub(crate) e: Affine,
 }
@@ -183,7 +182,7 @@ impl EdDSASession {
         let c = eddsa::challenge_hash(message, r, public_key.pk);
 
         // The following modular reduction in convert_base_to_scalar is required in rust to perform the scalar multiplications. Using all 254 bits of the base field in a double/add ladder would apply this reduction implicitly. We show in the docs of convert_base_to_scalar why this does not introduce a bias when applied to a uniform element of the base field.
-        let c_ = eddsa::convert_base_to_scalar(c);
+        let c_ = eddsa::convert_base_to_scalar::<Config>(c);
         // s = d + b * e + lambda * c * x, with every secret intermediate erased or overwritten
         let mut key_term = Zeroizing::new(x_share.value);
         *key_term *= lagrange_coefficient * c_;

@@ -31,7 +31,8 @@ pub use signer::{EdDSASession, EdDSASigShare, PartialEdDSACommitments};
 
 use ark_ec::{CurveGroup, PrimeGroup};
 
-pub(crate) type Curve = ark_babyjubjub::EdwardsProjective;
+pub(crate) type Config = ark_babyjubjub::EdwardsConfig;
+pub(crate) type Curve = ark_ec::twisted_edwards::Projective<Config>;
 pub(crate) type Affine = <Curve as CurveGroup>::Affine;
 pub(crate) type BaseField = <Curve as CurveGroup>::BaseField;
 pub(crate) type ScalarField = <Curve as PrimeGroup>::ScalarField;
