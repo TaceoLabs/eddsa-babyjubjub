@@ -18,3 +18,13 @@ pub(crate) mod babyjubjub {
     pub(crate) type BaseField = ark_babyjubjub::Fq;
     pub(crate) type ScalarField = ark_babyjubjub::Fr;
 }
+
+/// Jubjub.
+#[cfg(feature = "jubjub")]
+pub(crate) mod jubjub {
+    pub(crate) type Config = ark_ed_on_bls12_381::JubjubConfig;
+    pub(crate) type Curve = ark_ec::twisted_edwards::Projective<Config>;
+    pub(crate) type Affine = ark_ec::twisted_edwards::Affine<Config>;
+    pub(crate) type BaseField = ark_ed_on_bls12_381::Fq;
+    pub(crate) type ScalarField = ark_ed_on_bls12_381::Fr;
+}

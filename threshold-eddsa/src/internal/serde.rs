@@ -130,10 +130,9 @@ fn reject_oversized_hint<E: serde::de::Error>(
     Ok(())
 }
 
-#[cfg(all(test, feature = "babyjubjub"))]
+#[cfg(test)]
 mod tests {
     use super::*;
-    use crate::test_curves::babyjubjub::ScalarField;
 
     #[test]
     fn bounded_collection_deserializers_reject_oversized_sequences() {
@@ -143,7 +142,7 @@ mod tests {
         let Err(_) = deserialize_protocol_vec::<_, u16>(oversized.clone()) else {
             panic!("an oversized protocol vector must be rejected");
         };
-        let Err(_) = deserialize_canonical_protocol_vec::<_, ScalarField>(oversized) else {
+        let Err(_) = deserialize_canonical_protocol_vec::<_, u64>(oversized) else {
             panic!("an oversized canonical protocol vector must be rejected");
         };
     }

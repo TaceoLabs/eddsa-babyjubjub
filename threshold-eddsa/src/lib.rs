@@ -2,7 +2,8 @@
 //!
 //! The signing types are generic over the curve, selected by a type parameter implementing
 //! [`eddsa::EdDSACurve`]. Enable the `babyjubjub` feature (on by default) for Baby Jubjub; the
-//! `babyjubjub` module holds aliases for its types.
+//! `babyjubjub` module holds aliases for its types. The `jubjub` feature (also on by default) does the
+//! same for Jubjub.
 //!
 //! This crate implements the `t`-out-of-`n` variant of the protocol, where the signing key is
 //! shared via a Shamir polynomial of degree `d`, so any `d + 1` parties can jointly produce a
@@ -50,6 +51,23 @@ pub mod babyjubjub {
     pub type KeyShare = crate::DLogShareShamir<Config>;
 }
 
+/// Threshold `EdDSA` over the Jubjub curve.
+#[cfg(feature = "jubjub")]
+pub mod jubjub {
+    /// The Jubjub curve configuration.
+    pub type Config = ark_ed_on_bls12_381::JubjubConfig;
+    /// A Jubjub signing session, see [`crate::EdDSASession`].
+    pub type Session = crate::EdDSASession<Config>;
+    /// A Jubjub signature share, see [`crate::EdDSASigShare`].
+    pub type SigShare = crate::EdDSASigShare<Config>;
+    /// A Jubjub per-party commitment, see [`crate::PartialEdDSACommitments`].
+    pub type PartialCommitments = crate::PartialEdDSACommitments<Config>;
+    /// Jubjub aggregated commitments, see [`crate::EdDSACommitments`].
+    pub type Commitments = crate::EdDSACommitments<Config>;
+    /// A Jubjub Shamir key share, see [`crate::DLogShareShamir`].
+    pub type KeyShare = crate::DLogShareShamir<Config>;
+}
+
 #[cfg(test)]
 #[path = "."]
 #[allow(
@@ -63,6 +81,19 @@ mod tests {
     #[path = "."]
     pub(crate) mod babyjubjub {
         use crate::test_curves::babyjubjub as curve;
+
+        #[path = "tests.rs"]
+        #[allow(
+            clippy::duplicate_mod,
+            reason = "the shared suite is mounted once per enabled curve"
+        )]
+        pub(crate) mod suite;
+    }
+
+    #[cfg(feature = "jubjub")]
+    #[path = "."]
+    pub(crate) mod jubjub {
+        use crate::test_curves::jubjub as curve;
 
         #[path = "tests.rs"]
         #[allow(

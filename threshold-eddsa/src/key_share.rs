@@ -167,3 +167,57 @@ impl<'de, C: EdDSACurve> Deserialize<'de> for DLogShareShamir<C> {
         })
     }
 }
+
+#[cfg(all(test, feature = "babyjubjub", feature = "jubjub"))]
+mod cross_curve_tests {
+    use crate::{babyjubjub, jubjub};
+    use ark_ec::{AffineRepr, CurveGroup};
+    use ark_ff::UniformRand;
+    use eddsa::EdDSAPublicKey;
+    use std::num::NonZeroU16;
+
+    fn nz(id: u16) -> NonZeroU16 {
+        NonZeroU16::new(id).expect("non-zero")
+    }
+
+    /// A key share serialized for one curve must be rejected when read as the other curve.
+    #[test]
+    fn key_share_from_other_curve_is_rejected() {
+        let mut rng = rand::thread_rng();
+
+        let bjj_key = EdDSAPublicKey {
+            pk: (ark_babyjubjub::EdwardsAffine::generator() * ark_babyjubjub::Fr::rand(&mut rng))
+                .into_affine(),
+        };
+        let bjj_share = babyjubjub::KeyShare::new(
+            ark_babyjubjub::Fr::rand(&mut rng),
+            &bjj_key,
+            nz(1),
+            nz(3),
+            nz(2),
+        )
+        .expect("valid Baby Jubjub share");
+        let encoded = serde_json::to_string(&bjj_share).expect("share serializes");
+        let Err(_) = serde_json::from_str::<jubjub::KeyShare>(&encoded) else {
+            panic!("a Baby Jubjub share must not deserialize as a Jubjub share");
+        };
+
+        let jj_key = EdDSAPublicKey {
+            pk: (ark_ed_on_bls12_381::EdwardsAffine::generator()
+                * ark_ed_on_bls12_381::Fr::rand(&mut rng))
+            .into_affine(),
+        };
+        let jj_share = jubjub::KeyShare::new(
+            ark_ed_on_bls12_381::Fr::rand(&mut rng),
+            &jj_key,
+            nz(1),
+            nz(3),
+            nz(2),
+        )
+        .expect("valid Jubjub share");
+        let encoded = serde_json::to_string(&jj_share).expect("share serializes");
+        let Err(_) = serde_json::from_str::<babyjubjub::KeyShare>(&encoded) else {
+            panic!("a Jubjub share must not deserialize as a Baby Jubjub share");
+        };
+    }
+}

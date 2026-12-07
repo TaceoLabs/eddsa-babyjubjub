@@ -262,4 +262,18 @@ pub(crate) mod test {
         )]
         pub(crate) mod suite;
     }
+
+    #[cfg(feature = "jubjub")]
+    #[path = "."]
+    pub(crate) mod jubjub {
+        use crate::test_curves::jubjub as curve;
+        use crate::tests::jubjub::suite as tests;
+
+        #[path = "test.rs"]
+        #[allow(
+            clippy::duplicate_mod,
+            reason = "the shared suite is mounted once per enabled curve"
+        )]
+        pub(crate) mod suite;
+    }
 }
