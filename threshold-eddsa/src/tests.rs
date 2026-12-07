@@ -1,8 +1,9 @@
 //! End-to-end tests for the Shamir threshold `EdDSA` protocol, covering both plain aggregation
 //! and aggregation with identifiable abort.
 
+use super::curve::*;
 use crate::{
-    Affine, BaseField, Config, DLogShareShamir, EdDSACommitments, EdDSASession, ScalarField,
+    DLogShareShamir, EdDSACommitments, EdDSASession,
     internal::lagrange::{evaluate_poly, lagrange_from_coeff},
 };
 use ark_ec::{AffineRepr, CurveGroup};
@@ -77,8 +78,8 @@ fn share<R: Rng>(
     num_shares: usize,
     degree: usize,
     rng: &mut R,
-) -> Vec<DLogShareShamir> {
-    let mut shares: Vec<DLogShareShamir> = Vec::with_capacity(num_shares);
+) -> Vec<DLogShareShamir<Config>> {
+    let mut shares: Vec<DLogShareShamir<Config>> = Vec::with_capacity(num_shares);
     let mut coeffs = Vec::with_capacity(degree + 1);
     coeffs.push(secret);
     for _ in 0..degree {
@@ -109,7 +110,7 @@ pub(crate) fn test_threshold_eddsa_inner<R: Rng + CryptoRng>(
     degree: usize,
     cheating_positions: &[usize],
     message: BaseField,
-    x_shares: &[DLogShareShamir],
+    x_shares: &[DLogShareShamir<Config>],
     public_key: &EdDSAPublicKey<Config>,
     public_key_shares: &[Affine],
     rng: &mut R,
@@ -459,16 +460,16 @@ fn identifiable_abort_rejects_malformed_public_key_shares_as_invalid_input() {
 #[test]
 fn aggregate_commitment_deserialization_enforces_party_invariants() {
     let mut rng = rand::thread_rng();
-    let (_, commitment) = EdDSASession::pre_round(nz(1), &mut rng);
+    let (_, commitment) = EdDSASession::<Config>::pre_round(nz(1), &mut rng);
     let aggregate = EdDSACommitments::pre_agg(&[commitment]).expect("valid aggregate commitment");
     let mut encoded = serde_json::to_value(aggregate).expect("serialize aggregate commitment");
     // A zero party ID is unrepresentable as a `NonZeroU16`, so Serde itself rejects it.
     encoded["contributing_parties"] = serde_json::json!([0]);
-    let Err(_) = serde_json::from_value::<EdDSACommitments>(encoded.clone()) else {
+    let Err(_) = serde_json::from_value::<EdDSACommitments<Config>>(encoded.clone()) else {
         panic!("a zero commitment party ID must be rejected");
     };
     encoded["contributing_parties"] = serde_json::json!([2, 1]);
-    let Err(_) = serde_json::from_value::<EdDSACommitments>(encoded) else {
+    let Err(_) = serde_json::from_value::<EdDSACommitments<Config>>(encoded) else {
         panic!("non-canonical commitment parties must be rejected");
     };
 }
@@ -556,7 +557,7 @@ fn key_share_rejects_zero_secret_on_construction_and_deserialization() {
     let mut encoded = serde_json::to_value(&nonzero_share).expect("share serializes");
     encoded["party_id"] = 1.into();
     encoded["value"] = "0".into();
-    let Err(_) = serde_json::from_value::<DLogShareShamir>(encoded) else {
+    let Err(_) = serde_json::from_value::<DLogShareShamir<Config>>(encoded) else {
         panic!("a zero secret share must be rejected during deserialization");
     };
 }
@@ -578,7 +579,7 @@ fn key_share_deserialization_enforces_its_binding() {
     )
     .expect("valid share metadata");
     let encoded = serde_json::to_value(&share).expect("share serializes");
-    let round_tripped = serde_json::from_value::<DLogShareShamir>(encoded.clone())
+    let round_tripped = serde_json::from_value::<DLogShareShamir<Config>>(encoded.clone())
         .expect("an honest share round-trips");
     assert_eq!(round_tripped.public_key, public_key.pk);
     assert_eq!(round_tripped.party_id(), nz(2));
@@ -587,7 +588,7 @@ fn key_share_deserialization_enforces_its_binding() {
     let tamper = |field: &str, value: serde_json::Value| {
         let mut encoded = encoded.clone();
         encoded[field] = value;
-        serde_json::from_value::<DLogShareShamir>(encoded)
+        serde_json::from_value::<DLogShareShamir<Config>>(encoded)
     };
     // Zero is unrepresentable as a `NonZeroU16`, so Serde itself rejects it.
     let Err(_) = tamper("party_id", 0.into()) else {
@@ -645,7 +646,7 @@ fn debug_output_redacts_secrets() {
         "the debug output must redact the secret but keep the public metadata"
     );
 
-    let (session, _) = EdDSASession::pre_round(nz(1), &mut rng);
+    let (session, _) = EdDSASession::<Config>::pre_round(nz(1), &mut rng);
     let printed = format!("{session:?}");
     assert!(
         !printed.contains(&session.d.to_string()) && !printed.contains(&session.e.to_string()),

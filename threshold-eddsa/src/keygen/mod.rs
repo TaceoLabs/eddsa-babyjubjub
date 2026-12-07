@@ -12,8 +12,6 @@ pub mod finished;
 pub mod round1;
 pub mod round2;
 pub mod schnorr;
-#[cfg(test)]
-pub mod test;
 
 use ark_ff::PrimeField;
 use serde::{Deserialize, Deserializer, Serialize, de::Error as _};
@@ -241,3 +239,27 @@ impl MessageError {
 
 /// A [`Result`] whose error separates attributable misbehaviour from a local fault.
 pub type MessageResult<T> = Result<T, MessageError>;
+
+#[cfg(test)]
+#[path = "."]
+#[allow(
+    unused_attributes,
+    reason = "`path` is unused when no curve feature mounts a suite"
+)]
+pub(crate) mod test {
+    //! DKG tests, mounted once per enabled curve (see `crate::test_curves`).
+
+    #[cfg(feature = "babyjubjub")]
+    #[path = "."]
+    pub(crate) mod babyjubjub {
+        use crate::test_curves::babyjubjub as curve;
+        use crate::tests::babyjubjub::suite as tests;
+
+        #[path = "test.rs"]
+        #[allow(
+            clippy::duplicate_mod,
+            reason = "the shared suite is mounted once per enabled curve"
+        )]
+        pub(crate) mod suite;
+    }
+}

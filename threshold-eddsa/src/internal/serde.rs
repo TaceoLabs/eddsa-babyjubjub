@@ -130,10 +130,10 @@ fn reject_oversized_hint<E: serde::de::Error>(
     Ok(())
 }
 
-#[cfg(test)]
+#[cfg(all(test, feature = "babyjubjub"))]
 mod tests {
     use super::*;
-    use crate::ScalarField;
+    use crate::test_curves::babyjubjub::ScalarField;
 
     #[test]
     fn bounded_collection_deserializers_reject_oversized_sequences() {

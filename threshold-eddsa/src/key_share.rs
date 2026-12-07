@@ -4,11 +4,10 @@
 //! logarithm of the public key, i.e., the evaluation of the sharing polynomial at the party's
 //! index.
 
-use crate::{Affine, Config, ScalarField};
-use ark_ec::AffineRepr;
+use ark_ec::{AffineRepr, twisted_edwards::Affine};
 use ark_ff::Zero;
 use ark_serialize::Valid;
-use eddsa::EdDSAPublicKey;
+use eddsa::{EdDSACurve, EdDSAPublicKey};
 use serde::{Deserialize, Deserializer, Serialize, de::Error as _};
 use std::num::NonZeroU16;
 use zeroize::ZeroizeOnDrop;
@@ -23,12 +22,13 @@ use zeroize::ZeroizeOnDrop;
 /// Serializable so it can be persisted via a secret manager.
 /// The `Debug` implementation redacts the secret share; there is no `Display` to avoid accidental leaks.
 #[derive(Serialize, ZeroizeOnDrop)]
-pub struct DLogShareShamir {
+#[serde(bound = "")]
+pub struct DLogShareShamir<C: EdDSACurve> {
     #[serde(with = "ark_serde_compat::field")]
-    pub(crate) value: ScalarField,
+    pub(crate) value: C::ScalarField,
     #[serde(with = "eddsa::point_serde::affine")]
     #[zeroize(skip)]
-    pub(crate) public_key: Affine,
+    pub(crate) public_key: Affine<C>,
     // The committee metadata is public, only `value` is a secret.
     #[zeroize(skip)]
     pub(crate) party_id: NonZeroU16,
@@ -38,7 +38,7 @@ pub struct DLogShareShamir {
     pub(crate) threshold: NonZeroU16,
 }
 
-impl std::fmt::Debug for DLogShareShamir {
+impl<C: EdDSACurve> std::fmt::Debug for DLogShareShamir<C> {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         f.debug_struct("DLogShareShamir")
             .field("value", &"<redacted>")
@@ -50,7 +50,7 @@ impl std::fmt::Debug for DLogShareShamir {
     }
 }
 
-impl DLogShareShamir {
+impl<C: EdDSACurve> DLogShareShamir<C> {
     /// Bind a scalar share to its party identity, Shamir committee parameters, and public key.
     ///
     /// # Errors
@@ -58,8 +58,8 @@ impl DLogShareShamir {
     /// `party_id <= number_of_parties` and `2 <= threshold <= number_of_parties`, and `public_key`
     /// is a non-zero point in the prime-order subgroup.
     pub fn new(
-        value: ScalarField,
-        public_key: &EdDSAPublicKey<Config>,
+        value: C::ScalarField,
+        public_key: &EdDSAPublicKey<C>,
         party_id: NonZeroU16,
         number_of_parties: NonZeroU16,
         threshold: NonZeroU16,
@@ -81,8 +81,8 @@ impl DLogShareShamir {
     }
 
     fn validate(
-        value: &ScalarField,
-        public_key: &Affine,
+        value: &C::ScalarField,
+        public_key: &Affine<C>,
         party_id: NonZeroU16,
         number_of_parties: NonZeroU16,
         threshold: NonZeroU16,
@@ -110,7 +110,7 @@ impl DLogShareShamir {
 
     /// Return the public key this share belongs to.
     #[must_use]
-    pub fn public_key(&self) -> EdDSAPublicKey<Config> {
+    pub fn public_key(&self) -> EdDSAPublicKey<C> {
         EdDSAPublicKey {
             pk: self.public_key,
         }
@@ -123,17 +123,18 @@ impl DLogShareShamir {
     }
 }
 
-impl<'de> Deserialize<'de> for DLogShareShamir {
+impl<'de, C: EdDSACurve> Deserialize<'de> for DLogShareShamir<C> {
     fn deserialize<D>(deserializer: D) -> Result<Self, D::Error>
     where
         D: Deserializer<'de>,
     {
         #[derive(Deserialize)]
-        struct Repr {
+        #[serde(bound = "")]
+        struct Repr<C: EdDSACurve> {
             #[serde(with = "ark_serde_compat::field")]
-            value: ScalarField,
+            value: C::ScalarField,
             #[serde(with = "eddsa::point_serde::affine")]
-            public_key: Affine,
+            public_key: Affine<C>,
             party_id: NonZeroU16,
             number_of_parties: NonZeroU16,
             threshold: NonZeroU16,
@@ -141,14 +142,14 @@ impl<'de> Deserialize<'de> for DLogShareShamir {
 
         // The intermediate representation holds the secret scalar, so clear it rather than leaving a
         // copy in freed memory. Every field is `Copy`, so reading them out below still works.
-        impl Drop for Repr {
+        impl<C: EdDSACurve> Drop for Repr<C> {
             fn drop(&mut self) {
                 use zeroize::Zeroize as _;
                 self.value.zeroize();
             }
         }
 
-        let repr = Repr::deserialize(deserializer)?;
+        let repr = Repr::<C>::deserialize(deserializer)?;
         DLogShareShamir::validate(
             &repr.value,
             &repr.public_key,

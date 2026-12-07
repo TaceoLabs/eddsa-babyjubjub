@@ -14,7 +14,7 @@ use std::hash::{Hash, Hasher};
 use std::marker::PhantomData;
 
 use ark_ec::{AffineRepr, CurveGroup, twisted_edwards::Affine};
-use ark_ff::{AdditiveGroup, BigInteger, PrimeField, Zero};
+use ark_ff::{BigInteger, PrimeField, Zero};
 use ark_serialize::{CanonicalDeserialize, CanonicalSerialize, Compress, Validate};
 use rand::{CryptoRng, Rng};
 use serde::{Deserialize, Serialize};
@@ -91,7 +91,13 @@ impl<C: EdDSACurve> EdDSAPrivateKey<C> {
         output
     }
 
-    // panics if input is less than 32 bytes
+    /// Panics if input is less than 32 bytes.
+    ///
+    /// The pruning below keeps the exact bytes of the original `BabyJubJub` implementation, because
+    /// changing them would change every existing key. The clearing of the low three bits is an
+    /// Ed25519-style convention inherited from cofactor 8 and has no security role here on any
+    /// curve: the scalar is reduced modulo the prime subgroup order and only ever multiplies the
+    /// prime-order generator, so no small-subgroup component can arise.
     fn derive_sk(input: &[u8]) -> Zeroizing<C::ScalarField> {
         let sk_buf = {
             let mut buf = Zeroizing::new([0u8; 32]);
@@ -233,14 +239,11 @@ impl<C: EdDSACurve> EdDSAPublicKey<C> {
         // 4. Compute the hash and reduce it mod the scalar field order L
         let challenge = challenge_hash::<C>(message, signature.r, self.pk);
         let c = convert_base_to_scalar::<C>(challenge);
-        // 5. Accept if 8*(s*G) = 8*R + 8*(c*Pk)
-        // Implemented by checking that 8(s*G - R - c*Pk) = 0, according to Section 4 of the above paper.
-        let mut v = (Affine::<C>::generator() * signature.s) - signature.r - (self.pk * c);
-        // multiply by the cofactor 8
-        v.double_in_place();
-        v.double_in_place();
-        v.double_in_place();
-        v.is_zero()
+        // 5. Accept if h*(s*G) = h*R + h*(c*Pk), where h is the cofactor
+        // Implemented by checking that h*(s*G - R - c*Pk) = 0, according to Section 4 of the above paper.
+        let v = (Affine::<C>::generator() * signature.s) - signature.r - (self.pk * c);
+        // multiply by the cofactor
+        C::mul_by_cofactor(v).is_zero()
     }
 
     /// Serialize the public key to a compressed byte array.

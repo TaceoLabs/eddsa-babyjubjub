@@ -6,43 +6,66 @@
 //! with identifiable abort, which pinpoints the parties that contributed a malformed share.
 
 use crate::{
-    Affine, BaseField, Config, Curve, ScalarField,
     error::{IdentifiableAbortError, MaliciousPartiesError},
     internal::binding::CombineTwoNonceRandomnessArgs,
     signer::{EdDSASigShare, PartialEdDSACommitments},
 };
-use ark_ec::{AffineRepr, CurveGroup};
-use ark_ff::{AdditiveGroup, Zero};
+use ark_ec::{
+    AffineRepr, CurveGroup,
+    twisted_edwards::{Affine, Projective},
+};
+use ark_ff::Zero;
 use ark_serialize::Valid;
-use eddsa::{EdDSAPublicKey, EdDSASignature};
+use eddsa::{EdDSACurve, EdDSAPublicKey, EdDSASignature};
 use itertools::izip;
 use serde::{Deserialize, Deserializer, Serialize, de::Error as _};
-use std::{collections::BTreeMap, num::NonZeroU16};
+use std::{collections::BTreeMap, fmt, num::NonZeroU16};
 
 /// Aggregated commitments for the distributed `EdDSA` protocol.
 ///
 /// This struct groups the aggregate commitments, to be used as the challenge hash input, together
 /// with the participating party identifiers whose shares are recombined via Shamir Lagrange
 /// interpolation.
-#[derive(Debug, Clone, Serialize)]
-pub struct EdDSACommitments {
+#[derive(Serialize)]
+#[serde(bound = "")]
+pub struct EdDSACommitments<C: EdDSACurve> {
     #[serde(with = "eddsa::point_serde::affine")]
     /// The aggregated G*d.
-    pub(crate) d: Affine,
+    pub(crate) d: Affine<C>,
     #[serde(with = "eddsa::point_serde::affine")]
     /// The aggregated G*e.
-    pub(crate) e: Affine,
+    pub(crate) e: Affine<C>,
     /// The parties that contributed to this commitment.
     pub(crate) contributing_parties: Vec<NonZeroU16>,
 }
 
-impl EdDSACommitments {
+impl<C: EdDSACurve> fmt::Debug for EdDSACommitments<C> {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("EdDSACommitments")
+            .field("d", &self.d)
+            .field("e", &self.e)
+            .field("contributing_parties", &self.contributing_parties)
+            .finish()
+    }
+}
+
+impl<C: EdDSACurve> Clone for EdDSACommitments<C> {
+    fn clone(&self) -> Self {
+        Self {
+            d: self.d,
+            e: self.e,
+            contributing_parties: self.contributing_parties.clone(),
+        }
+    }
+}
+
+impl<C: EdDSACurve> EdDSACommitments<C> {
     /// Create an aggregated commitment object from component affine points and party IDs.
     ///
     /// # Errors
     /// Returns an error if a commitment is invalid, or if party IDs are empty, duplicated, or not
     /// canonically ordered.
-    pub fn new(d: Affine, e: Affine, parties: Vec<NonZeroU16>) -> eyre::Result<Self> {
+    pub fn new(d: Affine<C>, e: Affine<C>, parties: Vec<NonZeroU16>) -> eyre::Result<Self> {
         if d.check().is_err() || e.check().is_err() {
             eyre::bail!("commitments must be valid subgroup points");
         }
@@ -72,12 +95,12 @@ impl EdDSACommitments {
     pub fn sign_agg(
         self,
         context: &[u8],
-        shares: &[EdDSASigShare],
-        message: BaseField,
-        public_key: EdDSAPublicKey<Config>,
-    ) -> eyre::Result<EdDSASignature<Config>> {
+        shares: &[EdDSASigShare<C>],
+        message: C::BaseField,
+        public_key: EdDSAPublicKey<C>,
+    ) -> eyre::Result<EdDSASignature<C>> {
         let shares = self.ordered_shares(shares)?;
-        let mut s = ScalarField::zero();
+        let mut s = C::ScalarField::zero();
         for share in shares {
             s += share.1;
         }
@@ -113,12 +136,12 @@ impl EdDSACommitments {
     pub fn sign_agg_with_identifiable_abort(
         self,
         context: &[u8],
-        shares: &[EdDSASigShare],
-        message: BaseField,
-        public_key: &EdDSAPublicKey<Config>,
-        x_share_commitments: &BTreeMap<NonZeroU16, Affine>,
-        commitments: &[PartialEdDSACommitments],
-    ) -> Result<EdDSASignature<Config>, IdentifiableAbortError> {
+        shares: &[EdDSASigShare<C>],
+        message: C::BaseField,
+        public_key: &EdDSAPublicKey<C>,
+        x_share_commitments: &BTreeMap<NonZeroU16, Affine<C>>,
+        commitments: &[PartialEdDSACommitments<C>],
+    ) -> Result<EdDSASignature<C>, IdentifiableAbortError> {
         Self::validate_party_ids(&self.contributing_parties)?;
         let shares = self.ordered_shares(shares)?;
         let commitment_by_party = commitments
@@ -153,24 +176,25 @@ impl EdDSACommitments {
             .contributing_parties
             .iter()
             .map(|party| {
-                crate::internal::lagrange::single_lagrange_from_coeff::<ScalarField, _>(
+                crate::internal::lagrange::single_lagrange_from_coeff::<C::ScalarField, _>(
                     party.get(),
                     self.contributing_parties.iter().map(|party| party.get()),
                 )
             })
             .collect::<Vec<_>>();
-        let (individual_d, individual_e) = commitment_by_party
-            .values()
-            .fold((Curve::zero(), Curve::zero()), |(d, e), commitment| {
-                (d + commitment.d, e + commitment.e)
-            });
+        let (individual_d, individual_e) = commitment_by_party.values().fold(
+            (Projective::<C>::zero(), Projective::<C>::zero()),
+            |(d, e), commitment| (d + commitment.d, e + commitment.e),
+        );
         if individual_d.into_affine() != self.d || individual_e.into_affine() != self.e {
             return Err(eyre::eyre!("individual and aggregate nonce commitments differ").into());
         }
         let reconstructed_pk = x_share_commitments
             .values()
             .zip(&lagrange_coefficients)
-            .fold(Curve::zero(), |acc, (point, lambda)| acc + *point * lambda);
+            .fold(Projective::<C>::zero(), |acc, (point, lambda)| {
+                acc + *point * lambda
+            });
         if reconstructed_pk.into_affine() != public_key.pk {
             return Err(eyre::eyre!("public-key shares do not reconstruct the public key").into());
         }
@@ -189,7 +213,7 @@ impl EdDSACommitments {
         let c = eddsa::challenge_hash(message, r, public_key.pk);
 
         // The following modular reduction in convert_base_to_scalar is required in rust to perform the scalar multiplications. Using all 254 bits of the base field in a double/add ladder would apply this reduction implicitly. We show in the docs of convert_base_to_scalar why this does not introduce a bias when applied to a uniform element of the base field.
-        let c_ = eddsa::convert_base_to_scalar::<Config>(c);
+        let c_ = eddsa::convert_base_to_scalar::<C>(c);
 
         // For identifiable abort, we check the contribution of all parties
         let mut cheating_parties = Vec::new();
@@ -214,7 +238,7 @@ impl EdDSACommitments {
         }
 
         // Finally assemble the signature
-        let mut s = ScalarField::zero();
+        let mut s = C::ScalarField::zero();
         for share in shares {
             s += share.1;
         }
@@ -234,7 +258,7 @@ impl EdDSACommitments {
     ///
     /// # Errors
     /// Returns an error for an empty set or duplicate/invalid party IDs.
-    pub fn pre_agg(commitments: &[PartialEdDSACommitments]) -> eyre::Result<Self> {
+    pub fn pre_agg(commitments: &[PartialEdDSACommitments<C>]) -> eyre::Result<Self> {
         let input_len = commitments.len();
         let commitments = commitments
             .iter()
@@ -246,8 +270,8 @@ impl EdDSACommitments {
         }
         Self::validate_party_ids(&contributing_parties)?;
 
-        let mut d = Curve::zero();
-        let mut e = Curve::zero();
+        let mut d = Projective::<C>::zero();
+        let mut e = Projective::<C>::zero();
 
         for comm in commitments.values() {
             d += comm.d;
@@ -257,7 +281,7 @@ impl EdDSACommitments {
         let d = d.into_affine();
         let e = e.into_affine();
 
-        Ok(EdDSACommitments {
+        Ok(Self {
             d,
             e,
             contributing_parties,
@@ -266,8 +290,8 @@ impl EdDSACommitments {
 
     fn ordered_shares<'a>(
         &self,
-        shares: &'a [EdDSASigShare],
-    ) -> eyre::Result<Vec<&'a EdDSASigShare>> {
+        shares: &'a [EdDSASigShare<C>],
+    ) -> eyre::Result<Vec<&'a EdDSASigShare<C>>> {
         let input_len = shares.len();
         let shares = shares
             .iter()
@@ -293,22 +317,23 @@ impl EdDSACommitments {
     }
 }
 
-impl<'de> Deserialize<'de> for EdDSACommitments {
+impl<'de, C: EdDSACurve> Deserialize<'de> for EdDSACommitments<C> {
     fn deserialize<D>(deserializer: D) -> Result<Self, D::Error>
     where
         D: Deserializer<'de>,
     {
         #[derive(Deserialize)]
-        struct Repr {
+        #[serde(bound = "")]
+        struct Repr<C: EdDSACurve> {
             #[serde(with = "eddsa::point_serde::affine")]
-            d: Affine,
+            d: Affine<C>,
             #[serde(with = "eddsa::point_serde::affine")]
-            e: Affine,
+            e: Affine<C>,
             #[serde(deserialize_with = "crate::internal::serde::deserialize_protocol_vec")]
             contributing_parties: Vec<NonZeroU16>,
         }
 
-        let repr = Repr::deserialize(deserializer)?;
+        let repr = Repr::<C>::deserialize(deserializer)?;
         Self::validate_party_ids(&repr.contributing_parties).map_err(D::Error::custom)?;
         Ok(Self {
             d: repr.d,
@@ -322,11 +347,11 @@ impl<'de> Deserialize<'de> for EdDSACommitments {
 // challenge as input. The range check on `s` from that function is omitted: `s` is a
 // `ScalarField` element here, so it is canonical by construction, and there is no circom
 // counterpart to mirror.
-pub(crate) fn verify_for_identifiable_abort(
-    pk: &Affine,
-    r: Affine,
-    s: ScalarField,
-    c: ScalarField,
+pub(crate) fn verify_for_identifiable_abort<C: EdDSACurve>(
+    pk: &Affine<C>,
+    r: Affine<C>,
+    s: C::ScalarField,
+    c: C::ScalarField,
 ) -> bool {
     if pk.is_zero()
         || !pk.is_on_curve()
@@ -336,9 +361,7 @@ pub(crate) fn verify_for_identifiable_abort(
         return false;
     }
 
-    let mut v = (Affine::generator() * s) - r - (*pk * c); // multiply by the cofactor 8
-    v.double_in_place();
-    v.double_in_place();
-    v.double_in_place();
-    v.is_zero()
+    let v = (Affine::<C>::generator() * s) - r - (*pk * c);
+    // multiply by the cofactor
+    C::mul_by_cofactor(v).is_zero()
 }

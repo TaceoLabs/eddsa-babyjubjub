@@ -10,21 +10,20 @@
 //! participants that disagree on it derive different binding factors, so the session aborts
 //! instead of producing a signature.
 
-use crate::{Affine, BaseField, Config, ScalarField};
-use ark_ec::CurveGroup;
+use ark_ec::{CurveGroup, twisted_edwards::Affine};
 use ark_ff::PrimeField;
 use ark_serialize::CanonicalSerialize;
-use eddsa::EdDSAPublicKey;
+use eddsa::{EdDSACurve, EdDSAPublicKey};
 use std::num::NonZeroU16;
 
 pub(crate) const FROST_3_NONCE_COMBINER_LABEL: &[u8] = b"FROST_3_NONCE_COMBINER";
 
-pub(crate) struct CombineTwoNonceRandomnessArgs<'a> {
+pub(crate) struct CombineTwoNonceRandomnessArgs<'a, C: EdDSACurve> {
     pub(crate) context: &'a [u8],
-    pub(crate) message: BaseField,
-    pub(crate) public_key: EdDSAPublicKey<Config>,
-    pub(crate) d: Affine,
-    pub(crate) e: Affine,
+    pub(crate) message: C::BaseField,
+    pub(crate) public_key: EdDSAPublicKey<C>,
+    pub(crate) d: Affine<C>,
+    pub(crate) e: Affine<C>,
     pub(crate) parties: &'a [NonZeroU16],
 }
 
@@ -34,9 +33,9 @@ pub(crate) struct CombineTwoNonceRandomnessArgs<'a> {
     clippy::needless_pass_by_value,
     reason = "This method should consume the args"
 )]
-pub(crate) fn combine_two_nonce_randomness(
-    args: CombineTwoNonceRandomnessArgs<'_>,
-) -> (Affine, ScalarField) {
+pub(crate) fn combine_two_nonce_randomness<C: EdDSACurve>(
+    args: CombineTwoNonceRandomnessArgs<'_, C>,
+) -> (Affine<C>, C::ScalarField) {
     let CombineTwoNonceRandomnessArgs {
         context,
         message,
@@ -84,7 +83,44 @@ pub(crate) fn combine_two_nonce_randomness(
     let mut unreduced_b = [0u8; 64];
     hash_output.fill(&mut unreduced_b);
 
-    let b = ScalarField::from_le_bytes_mod_order(&unreduced_b);
+    let b = C::ScalarField::from_le_bytes_mod_order(&unreduced_b);
     let r = d + e * b;
     (r.into_affine(), b)
+}
+
+#[cfg(all(test, feature = "babyjubjub"))]
+mod tests {
+    use super::*;
+    use crate::test_curves::babyjubjub::{Affine, BaseField, ScalarField};
+    use ark_ec::AffineRepr;
+    use ark_ff::MontFp;
+
+    #[test]
+    fn binding_transcript_is_stable() {
+        let g = Affine::generator();
+        let parties = [
+            NonZeroU16::new(1).expect("non-zero"),
+            NonZeroU16::new(2).expect("non-zero"),
+        ];
+        let (r, b) = combine_two_nonce_randomness(CombineTwoNonceRandomnessArgs {
+            context: b"ctx",
+            message: BaseField::from(42u64),
+            public_key: EdDSAPublicKey { pk: g },
+            d: (g * ScalarField::from(2u64)).into_affine(),
+            e: (g * ScalarField::from(3u64)).into_affine(),
+            parties: &parties,
+        });
+        let expected_r = Affine::new(
+            MontFp!(
+                "14385737250822514423224954936137760739328713262034816982358894746263989160643"
+            ),
+            MontFp!(
+                "17131451650304905605784970756209749255278386629307089961074765903928338913467"
+            ),
+        );
+        let expected_b: ScalarField =
+            MontFp!("386587552328518736354747659993309056997776297328417208901381905974472922566");
+        assert_eq!(r, expected_r, "the combined nonce must not change");
+        assert_eq!(b, expected_b, "the binding factor must not change");
+    }
 }

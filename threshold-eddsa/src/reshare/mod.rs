@@ -12,8 +12,31 @@
 pub mod receiver;
 pub mod sender;
 pub mod sender_set;
-#[cfg(test)]
-pub mod test;
 
 pub(crate) type BroadcastMessage<C> = crate::keygen::round1::RoundOneBroadcast<C>;
 pub(crate) type PartyMessage<C> = crate::keygen::round2::RoundTwoCommunication<C>;
+
+#[cfg(test)]
+#[path = "."]
+#[allow(
+    unused_attributes,
+    reason = "`path` is unused when no curve feature mounts a suite"
+)]
+pub(crate) mod test {
+    //! `ReShare` tests, mounted once per enabled curve (see `crate::test_curves`).
+
+    #[cfg(feature = "babyjubjub")]
+    #[path = "."]
+    pub(crate) mod babyjubjub {
+        use crate::keygen::test::babyjubjub::suite as keygen_test;
+        use crate::test_curves::babyjubjub as curve;
+        use crate::tests::babyjubjub::suite as tests;
+
+        #[path = "test.rs"]
+        #[allow(
+            clippy::duplicate_mod,
+            reason = "the shared suite is mounted once per enabled curve"
+        )]
+        pub(crate) mod suite;
+    }
+}

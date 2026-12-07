@@ -1,4 +1,8 @@
-//! Threshold `EdDSA` signatures over the Baby Jubjub curve based on Frost3, using Poseidon2 as the internal hash function for the Fiat-Shamir transform.
+//! Threshold `EdDSA` signatures over twisted Edwards curves based on Frost3, using Poseidon2 as the internal hash function for the Fiat-Shamir transform.
+//!
+//! The signing types are generic over the curve, selected by a type parameter implementing
+//! [`eddsa::EdDSACurve`]. Enable the `babyjubjub` feature (on by default) for Baby Jubjub; the
+//! `babyjubjub` module holds aliases for its types.
 //!
 //! This crate implements the `t`-out-of-`n` variant of the protocol, where the signing key is
 //! shared via a Shamir polynomial of degree `d`, so any `d + 1` parties can jointly produce a
@@ -22,17 +26,49 @@ pub mod keygen;
 pub mod reshare;
 pub mod signer;
 #[cfg(test)]
-mod tests;
+mod test_curves;
 
 pub use aggregator::EdDSACommitments;
 pub use error::{IdentifiableAbortError, MaliciousPartiesError};
 pub use key_share::DLogShareShamir;
 pub use signer::{EdDSASession, EdDSASigShare, PartialEdDSACommitments};
 
-use ark_ec::{CurveGroup, PrimeGroup};
+/// Threshold `EdDSA` over the Baby Jubjub curve.
+#[cfg(feature = "babyjubjub")]
+pub mod babyjubjub {
+    /// The Baby Jubjub curve configuration.
+    pub type Config = ark_babyjubjub::EdwardsConfig;
+    /// A Baby Jubjub signing session, see [`crate::EdDSASession`].
+    pub type Session = crate::EdDSASession<Config>;
+    /// A Baby Jubjub signature share, see [`crate::EdDSASigShare`].
+    pub type SigShare = crate::EdDSASigShare<Config>;
+    /// A Baby Jubjub per-party commitment, see [`crate::PartialEdDSACommitments`].
+    pub type PartialCommitments = crate::PartialEdDSACommitments<Config>;
+    /// Baby Jubjub aggregated commitments, see [`crate::EdDSACommitments`].
+    pub type Commitments = crate::EdDSACommitments<Config>;
+    /// A Baby Jubjub Shamir key share, see [`crate::DLogShareShamir`].
+    pub type KeyShare = crate::DLogShareShamir<Config>;
+}
 
-pub(crate) type Config = ark_babyjubjub::EdwardsConfig;
-pub(crate) type Curve = ark_ec::twisted_edwards::Projective<Config>;
-pub(crate) type Affine = <Curve as CurveGroup>::Affine;
-pub(crate) type BaseField = <Curve as CurveGroup>::BaseField;
-pub(crate) type ScalarField = <Curve as PrimeGroup>::ScalarField;
+#[cfg(test)]
+#[path = "."]
+#[allow(
+    unused_attributes,
+    reason = "`path` is unused when no curve feature mounts a suite"
+)]
+mod tests {
+    //! End-to-end signing tests, mounted once per enabled curve (see `test_curves`).
+
+    #[cfg(feature = "babyjubjub")]
+    #[path = "."]
+    pub(crate) mod babyjubjub {
+        use crate::test_curves::babyjubjub as curve;
+
+        #[path = "tests.rs"]
+        #[allow(
+            clippy::duplicate_mod,
+            reason = "the shared suite is mounted once per enabled curve"
+        )]
+        pub(crate) mod suite;
+    }
+}

@@ -1,10 +1,13 @@
 //! Curve-independent `EdDSA` tests, mounted once per enabled curve by `tests/mod.rs`.
 
 use super::curve::*;
+use crate::EdDSACurve;
 use crate::{
     EdDSAPrivateKey, EdDSAPublicKey, EdDSASignature, challenge_hash, convert_base_to_scalar,
 };
-use ark_ec::{AffineRepr, CurveGroup};
+use ark_ec::{
+    AffineRepr, CurveConfig, CurveGroup, PrimeGroup, twisted_edwards::Projective as TEProjective,
+};
 use ark_ff::{One, UniformRand, Zero};
 use ark_serialize::CanonicalSerialize;
 use rand::Rng;
@@ -13,6 +16,7 @@ use std::str::FromStr;
 type PrivateKey = EdDSAPrivateKey<Config>;
 type PublicKey = EdDSAPublicKey<Config>;
 type Signature = EdDSASignature<Config>;
+type Projective = TEProjective<Config>;
 
 /// Signs `message` with `sk`, checks that the signature verifies, that it fails for another
 /// message and another key, and that it roundtrips through compressed bytes.
@@ -233,4 +237,48 @@ fn compressed_sizes() {
     signature
         .to_compressed_bytes()
         .expect("signature serializes");
+}
+
+/// The order-2 point `(0, -1)` and `G * t + T` for random `t`.
+fn torsion_and_mixed_point(rng: &mut impl Rng) -> (Projective, Projective) {
+    let torsion = Affine::new_unchecked(BaseField::zero(), -BaseField::one());
+    assert!(
+        torsion.is_on_curve(),
+        "the torsion point must be on the curve"
+    );
+    let p = Affine::generator() * ScalarField::rand(rng) + torsion;
+    (torsion.into_group(), p)
+}
+
+#[test]
+fn mul_by_cofactor_matches_default() {
+    let mut rng = rand::thread_rng();
+    let (torsion, p) = torsion_and_mixed_point(&mut rng);
+    let mut points = vec![p, torsion, Projective::zero()];
+    points.extend((0..20).map(|_| torsion_and_mixed_point(&mut rng).1));
+    for point in points {
+        assert_eq!(
+            Config::mul_by_cofactor(point),
+            point.mul_bigint(Config::COFACTOR),
+            "mul_by_cofactor must equal multiplication by the cofactor"
+        );
+    }
+}
+
+#[test]
+fn mul_by_cofactor_clears_torsion() {
+    let mut rng = rand::thread_rng();
+    let (torsion, p) = torsion_and_mixed_point(&mut rng);
+    assert!(
+        Config::mul_by_cofactor(torsion).is_zero(),
+        "the order-2 point must be cleared"
+    );
+    let cleared = Config::mul_by_cofactor(p);
+    assert!(!cleared.is_zero(), "the prime-order part must survive");
+    assert!(
+        cleared
+            .into_affine()
+            .is_in_correct_subgroup_assuming_on_curve(),
+        "the result must lie in the prime-order subgroup"
+    );
 }

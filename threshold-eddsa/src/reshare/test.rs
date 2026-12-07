@@ -1,17 +1,20 @@
 //! End-to-end tests for the `ReShare` protocol, covering the handover of a threshold key to a new
 //! set of parties on its own, as well as signing with the resulting key shares.
 
-use crate::{
-    Affine, BaseField, Curve, ScalarField,
-    key_share::DLogShareShamir,
-    keygen::{Parameters, finished::Finished, test::run_keygen},
-    reshare::{
-        receiver::ReShareProtocolReceiver, sender::ReShareProtocolSender,
-        sender_set::ReShareSenderSet,
-    },
+use super::{
+    curve::*,
+    keygen_test::run_keygen,
     tests::{
         nz, reconstruct, reconstruct_random_pointshares, reconstruct_random_shares,
         test_threshold_eddsa_inner,
+    },
+};
+use crate::{
+    key_share::DLogShareShamir,
+    keygen::{Parameters, finished::Finished},
+    reshare::{
+        receiver::ReShareProtocolReceiver, sender::ReShareProtocolSender,
+        sender_set::ReShareSenderSet,
     },
 };
 use ark_ec::{AffineRepr, CurveGroup};
