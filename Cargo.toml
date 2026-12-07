@@ -15,6 +15,7 @@ license = "MIT OR Apache-2.0"
 
 [workspace.dependencies]
 ark-algebra-test-templates = "0.6"
+ark-bls12-381 = "0.6"
 ark-bn254 = "0.6"
 ark-curve-constraint-tests = "0.6"
 ark-ec = { version = "0.6", default-features = false }
