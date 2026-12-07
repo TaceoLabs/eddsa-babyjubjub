@@ -11,6 +11,25 @@ use ark_ff::PrimeField;
 ///
 /// The curve also fixes the hash used for the Fiat-Shamir challenge: a Poseidon2 permutation of
 /// width 8 over the curve's base field.
+///
+/// # Requirements
+///
+/// An implementation must meet the following, which the type system does not check:
+///
+/// - Compressed points and scalars serialize to exactly 32 bytes each. The byte encodings
+///   (`to_compressed_bytes` / `from_compressed_bytes`) are fixed at 32 bytes for a public key and
+///   64 bytes for a signature and return an error otherwise.
+/// - `GENERATOR` generates the prime-order subgroup.
+/// - The addition law is complete. The nonce point `R` of a signature only has to lie on the
+///   curve, not in the prime-order subgroup, so verification adds points outside the subgroup.
+/// - The base field is large enough for the bias bound documented on
+///   [`convert_base_to_scalar`](crate::convert_base_to_scalar) to be negligible.
+/// - An override of [`mul_by_cofactor`](EdDSACurve::mul_by_cofactor) returns exactly
+///   `p * COFACTOR` for every point.
+///
+/// Key derivation takes 32 bytes of hash output, fixes five of their bits (251 bits remain free)
+/// and reduces the result modulo the subgroup order, so a secret key carries at most about 251
+/// bits of entropy whatever the size of the scalar field.
 pub trait EdDSACurve: TECurveConfig<BaseField: PrimeField> {
     /// Poseidon2 permutation of width 8 over the curve's base field.
     fn poseidon2_t8(state: [Self::BaseField; 8]) -> [Self::BaseField; 8];
@@ -25,6 +44,11 @@ pub trait EdDSACurve: TECurveConfig<BaseField: PrimeField> {
     }
 }
 
+/// Baby Jubjub, the twisted Edwards curve over the BN254 scalar field.
+///
+/// Scalar multiplication uses the hardened Montgomery ladder of `taceo-ark-babyjubjub`, which
+/// performs the same sequence of group operations for every scalar. This is a best-effort
+/// mitigation against timing side channels, not a constant-time guarantee.
 #[cfg(feature = "babyjubjub")]
 impl EdDSACurve for ark_babyjubjub::EdwardsConfig {
     fn poseidon2_t8(state: [Self::BaseField; 8]) -> [Self::BaseField; 8] {

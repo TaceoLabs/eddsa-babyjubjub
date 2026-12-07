@@ -117,3 +117,27 @@ fn test_signature_kat() {
         },
     );
 }
+
+/// Pins the JSON and CBOR encodings of a public key and a signature, so that renaming or
+/// reordering a field cannot go unnoticed. Self-generated regression vectors for the all-zero
+/// seed and the message of the Baby Jubjub wire-format test.
+#[test]
+fn test_wire_format_kat() {
+    let sk = PrivateKey::from_bytes([0u8; 32]);
+    let message =
+        base("10048157742233984014278280361314073227267650196574644068091004701178252467286");
+    let pk = sk.public();
+    let signature = sk.sign(message);
+    assert!(pk.verify(message, &signature), "signature should verify");
+
+    super::assert_wire_format(
+        &pk,
+        r#"{"pk":["14220203665954326630798916997074184421951526513982820494927192566786364925537","47367144668982024994128331678039667780625218395135600592657223652986992012187"]}"#,
+        "a162706b58209b2b41c4ec2b64ce33ab3d89332a5c657ff95f6f3f4be707571f867793dab868",
+    );
+    super::assert_wire_format(
+        &signature,
+        r#"{"r":["41881696093601206610783477592521574242311174275192674314704988665262463342380","31272020600989245663642052551199008732196354232859436165991839927942897376232"],"s":"4608828015947277868148850893827092370301439134134137676776186536204175941993"}"#,
+        "a261725820e89b8eb673b79cc6a719c6b28bf592a0a5cf4a762bf34110d44b7d931f5623c561735820692148da63b17c4c77690570387e8ed8603ed829b0bbb7ef61acfb3d1481300a",
+    );
+}

@@ -146,3 +146,29 @@ fn test_non_subgroup_r_vector_kat() {
         "the pinned response must equal 1 + e"
     );
 }
+
+/// Pins the JSON and CBOR encodings of a public key and a signature, so that renaming or
+/// reordering a field cannot go unnoticed. The literals were generated with the Baby Jubjub-only
+/// `taceo-eddsa-babyjubjub` code for the all-zero seed.
+#[test]
+fn test_wire_format_kat() {
+    let sk = PrivateKey::from_bytes([0u8; 32]);
+    let message = BaseField::from_str(
+        "10048157742233984014278280361314073227267650196574644068091004701178252467286",
+    )
+    .expect("Is in BaseField");
+    let pk = sk.public();
+    let signature = sk.sign(message);
+    assert!(pk.verify(message, &signature), "signature should verify");
+
+    super::assert_wire_format(
+        &pk,
+        r#"{"pk":["7174301006080227562757207344535772305679503564896467690558574077480306151958","11190794896144709892758168838556993795477944481214153889308375637971229752094"]}"#,
+        "a162706b58201e3b3c8647180796d191f88a3f5f9ec95c345f0a74259e22d4bd3e99f4c3bd18",
+    );
+    super::assert_wire_format(
+        &signature,
+        r#"{"r":["6413207892323172723136505980230992685563800402750060466366085387123661992362","5561611595003329101593846879028245419596492356825632999231519938611519211536"],"s":"2604780593778330639336950089405261629061661126934403111324022548626709535450"}"#,
+        "a26172582010c8388253c5082230487399c5608eb9bebe763d3cc6edf3f412f55bb7c24b0c61735820dada210abf55af8feead8132f8a335a6e8b4ad376f0d18f1ca0410ffe940c205",
+    );
+}

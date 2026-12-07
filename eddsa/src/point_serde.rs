@@ -1,8 +1,8 @@
 //! Serde support for twisted Edwards curve points in affine form.
 //!
 //! The human-readable encoding is a sequence of two decimal strings `[x, y]`; non-human-readable
-//! formats use the arkworks compressed encoding as a byte string. For `BabyJubJub` the output is
-//! byte-identical to the former `taceo-ark-serde-compat` helper.
+//! formats use the arkworks compressed encoding as a byte string. For `BabyJubJub` this is the
+//! same wire format as `taceo_ark_serde_compat::babyjubjub`.
 //!
 //! Use [`affine`] to also check the prime-order subgroup, and [`affine_on_curve`] to only check
 //! that the point lies on the curve.

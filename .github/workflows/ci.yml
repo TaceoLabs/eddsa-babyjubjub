@@ -53,18 +53,56 @@ jobs:
       - name: Unit & Integration Tests
         run: cargo test --workspace --profile ci-dev --all-features
 
+  # Each curve feature alone and no curve at all, as in the `test-features` recipe of the justfile.
+  features:
+    name: Feature combinations
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: dtolnay/rust-toolchain@683b588c487a69d01f6c6ddf40f036ff682cc2c8 # master
+        with:
+          toolchain: stable
+          components: clippy
+      - uses: Swatinem/rust-cache@c8037a86dde8214a8310e9f54a8fc61ab362aa31 # v2
+      - name: taceo-eddsa without curves
+        run: |
+          cargo clippy -p taceo-eddsa --no-default-features --all-targets -- -D warnings
+          cargo test -p taceo-eddsa --no-default-features
+      - name: taceo-eddsa with babyjubjub only
+        run: |
+          cargo clippy -p taceo-eddsa --no-default-features --features babyjubjub --all-targets -- -D warnings
+          cargo test -p taceo-eddsa --no-default-features --features babyjubjub
+      - name: taceo-eddsa with jubjub only
+        run: |
+          cargo clippy -p taceo-eddsa --no-default-features --features jubjub --all-targets -- -D warnings
+          cargo test -p taceo-eddsa --no-default-features --features jubjub
+      - name: taceo-threshold-eddsa without curves
+        run: |
+          cargo clippy -p taceo-threshold-eddsa --no-default-features --all-targets -- -D warnings
+          cargo test -p taceo-threshold-eddsa --no-default-features
+      - name: taceo-threshold-eddsa with babyjubjub only
+        run: |
+          cargo clippy -p taceo-threshold-eddsa --no-default-features --features babyjubjub --all-targets -- -D warnings
+          cargo test -p taceo-threshold-eddsa --no-default-features --features babyjubjub
+      - name: taceo-threshold-eddsa with jubjub only
+        run: |
+          cargo clippy -p taceo-threshold-eddsa --no-default-features --features jubjub --all-targets -- -D warnings
+          cargo test -p taceo-threshold-eddsa --no-default-features --features jubjub
+
   # Aggregator job — make this the single required check in branch protection.
   ci-success:
     name: CI success
     if: always()
     runs-on: ubuntu-latest
-    needs: [lint, test]
+    needs: [lint, test, features]
     steps:
       - name: Verify all jobs succeeded
         run: |
           if [[ "${{ needs.lint.result }}" != "success" \
-             || "${{ needs.test.result }}" != "success" ]]; then
+             || "${{ needs.test.result }}" != "success" \
+             || "${{ needs.features.result }}" != "success" ]]; then
             echo "lint: ${{ needs.lint.result }}"
             echo "test: ${{ needs.test.result }}"
+            echo "features: ${{ needs.features.result }}"
             exit 1
           fi

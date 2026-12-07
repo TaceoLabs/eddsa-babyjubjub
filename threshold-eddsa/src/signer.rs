@@ -218,7 +218,7 @@ impl<C: EdDSACurve> EdDSASession<C> {
         // Recompute the challenge hash to ensure the challenge is well-formed.
         let c = eddsa::challenge_hash(message, r, public_key.pk);
 
-        // The following modular reduction in convert_base_to_scalar is required in rust to perform the scalar multiplications. Using all 254 bits of the base field in a double/add ladder would apply this reduction implicitly. We show in the docs of convert_base_to_scalar why this does not introduce a bias when applied to a uniform element of the base field.
+        // The following modular reduction in convert_base_to_scalar is required in rust to perform the scalar multiplications. Using all bits of the base field element in a double/add ladder would apply this reduction implicitly. We show in the docs of convert_base_to_scalar why this does not introduce a bias when applied to a uniform element of the base field.
         let c_ = eddsa::convert_base_to_scalar::<C>(c);
         // s = d + b * e + lambda * c * x, with every secret intermediate erased or overwritten
         let mut key_term = Zeroizing::new(x_share.value);

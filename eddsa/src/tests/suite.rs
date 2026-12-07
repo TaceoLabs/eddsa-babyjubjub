@@ -1,9 +1,9 @@
 //! Curve-independent `EdDSA` tests, mounted once per enabled curve by `tests/mod.rs`.
 
 use super::curve::*;
-use crate::EdDSACurve;
 use crate::{
-    EdDSAPrivateKey, EdDSAPublicKey, EdDSASignature, challenge_hash, convert_base_to_scalar,
+    EdDSACurve, EdDSAPrivateKey, EdDSAPublicKey, EdDSASignature, challenge_hash,
+    convert_base_to_scalar,
 };
 use ark_ec::{
     AffineRepr, CurveConfig, CurveGroup, PrimeGroup, twisted_edwards::Projective as TEProjective,

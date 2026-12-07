@@ -58,6 +58,32 @@ mod jubjub {
 #[cfg(feature = "jubjub")]
 mod jubjub_kat;
 
+/// Asserts that `json` and the hex-encoded CBOR `cbor_hex` both deserialize to `value` and that
+/// `value` serializes to exactly these literals.
+#[cfg(any(feature = "babyjubjub", feature = "jubjub"))]
+fn assert_wire_format<T>(value: &T, json: &str, cbor_hex: &str)
+where
+    T: serde::Serialize + serde::de::DeserializeOwned + PartialEq + std::fmt::Debug,
+{
+    let from_json: T = serde_json::from_str(json).expect("JSON literal deserializes");
+    assert_eq!(&from_json, value, "JSON literal should decode to the value");
+    assert_eq!(
+        serde_json::to_string(value).expect("value serializes to JSON"),
+        json,
+        "value should encode to the JSON literal"
+    );
+
+    let cbor = (0..cbor_hex.len())
+        .step_by(2)
+        .map(|i| u8::from_str_radix(&cbor_hex[i..i + 2], 16).expect("CBOR literal is hex"))
+        .collect::<Vec<u8>>();
+    let from_cbor: T = ciborium::from_reader(cbor.as_slice()).expect("CBOR literal deserializes");
+    assert_eq!(&from_cbor, value, "CBOR literal should decode to the value");
+    let mut encoded = Vec::new();
+    ciborium::into_writer(value, &mut encoded).expect("value serializes to CBOR");
+    assert_eq!(encoded, cbor, "value should encode to the CBOR literal");
+}
+
 /// Bytes produced on one curve must never verify on the other: parsing either fails or the
 /// parsed signature does not verify.
 #[cfg(all(feature = "babyjubjub", feature = "jubjub"))]

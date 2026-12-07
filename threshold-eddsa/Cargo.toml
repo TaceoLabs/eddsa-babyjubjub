@@ -35,4 +35,5 @@ babyjubjub = ["dep:ark-babyjubjub", "eddsa/babyjubjub"]
 jubjub = ["dep:ark-ed-on-bls12-381", "eddsa/jubjub"]
 
 [dev-dependencies]
+ciborium = "0.2"
 serde_json = "1"

@@ -29,6 +29,12 @@ use zeroize::{Zeroize, ZeroizeOnDrop, Zeroizing};
 pub mod babyjubjub {
     /// The Baby Jubjub curve configuration.
     pub type Config = ark_babyjubjub::EdwardsConfig;
+    /// The base field of Baby Jubjub (the BN254 scalar field), the type of a message.
+    pub type BaseField = ark_babyjubjub::Fq;
+    /// The scalar field of Baby Jubjub, the field of the prime-order subgroup.
+    pub type ScalarField = ark_babyjubjub::Fr;
+    /// A Baby Jubjub point in affine coordinates.
+    pub type Affine = ark_babyjubjub::EdwardsAffine;
     /// A Baby Jubjub `EdDSA` private key.
     pub type PrivateKey = crate::EdDSAPrivateKey<Config>;
     /// A Baby Jubjub `EdDSA` public key.
@@ -45,6 +51,12 @@ pub mod babyjubjub {
 pub mod jubjub {
     /// The Jubjub curve configuration.
     pub type Config = ark_ed_on_bls12_381::JubjubConfig;
+    /// The base field of Jubjub (the BLS12-381 scalar field), the type of a message.
+    pub type BaseField = ark_ed_on_bls12_381::Fq;
+    /// The scalar field of Jubjub, the field of the prime-order subgroup.
+    pub type ScalarField = ark_ed_on_bls12_381::Fr;
+    /// A Jubjub point in affine coordinates.
+    pub type Affine = ark_ed_on_bls12_381::EdwardsAffine;
     /// A Jubjub `EdDSA` private key.
     pub type PrivateKey = crate::EdDSAPrivateKey<Config>;
     /// A Jubjub `EdDSA` public key.
@@ -106,12 +118,12 @@ impl<C: EdDSACurve> EdDSAPrivateKey<C> {
         let sk_buf = {
             let mut buf = Zeroizing::new([0u8; 32]);
             buf.copy_from_slice(&input[0..32]);
-            // prune buffer
-            // sk = multiple of 8
+            // prune buffer (the result is reduced modulo the subgroup order below)
+            // clear the three lowest bits
             buf[0] &= 0xF8;
-            // sk < r
+            // clear bit 255
             buf[31] &= 0x7F;
-            // sk has highest bit set
+            // set bit 254
             buf[31] |= 0x40;
             buf
         };
@@ -227,8 +239,8 @@ impl<C: EdDSACurve> EdDSAPublicKey<C> {
         // In Rust, however, signature.s is a ScalarField element, so the type system already guarantees that s is canonical, i.e., in [0, L-1], and no explicit check is needed.
         // All deserialization routines need to ensure that only canonical field elements are accepted.
 
-        // 2. Reject the signature if the public key A is one of 8 small order points.
-        // The following checks are sufficient for this, but it could be simplified by just checking against the 8 small order points.
+        // 2. Reject the signature if the public key A is a small order point.
+        // The following checks are sufficient for this: they reject the identity and every point outside the prime-order subgroup.
         // The check for R is not strictly necessary for security.
         if self.pk.is_zero()
             || !self.pk.is_on_curve()
@@ -253,10 +265,16 @@ impl<C: EdDSACurve> EdDSAPublicKey<C> {
     /// Serialize the public key to a compressed byte array.
     ///
     /// # Errors
-    /// Returns an error if the public key point fails to serialize.
+    /// Returns an error if the public key point fails to serialize or its compressed encoding is
+    /// not exactly 32 bytes long.
     pub fn to_compressed_bytes(&self) -> eyre::Result<[u8; 32]> {
         let mut buf = Vec::new();
         self.pk.serialize_compressed(&mut buf)?;
+        eyre::ensure!(
+            buf.len() == 32,
+            "compressed public key is {} bytes long, expected 32",
+            buf.len()
+        );
         let mut bytes = [0u8; 32];
         bytes[0..32].copy_from_slice(&buf[0..32]);
         Ok(bytes)
@@ -334,11 +352,22 @@ impl<C: EdDSACurve> EdDSASignature<C> {
     /// Expose the signature as a byte array.
     ///
     /// # Errors
-    /// Returns an error if `r` or `s` fail to serialize.
+    /// Returns an error if `r` or `s` fail to serialize or their compressed encodings are not
+    /// exactly 32 bytes long each.
     pub fn to_compressed_bytes(&self) -> eyre::Result<[u8; 64]> {
         let mut buf = Vec::new();
         self.r.serialize_compressed(&mut buf)?;
+        eyre::ensure!(
+            buf.len() == 32,
+            "compressed nonce point is {} bytes long, expected 32",
+            buf.len()
+        );
         self.s.serialize_compressed(&mut buf)?;
+        eyre::ensure!(
+            buf.len() == 64,
+            "compressed signature is {} bytes long, expected 64",
+            buf.len()
+        );
         let mut bytes = [0u8; 64];
         bytes[0..64].copy_from_slice(&buf[0..64]);
         Ok(bytes)
@@ -353,6 +382,8 @@ impl<C: EdDSACurve> EdDSASignature<C> {
     /// # Errors
     /// Returns an error if `bytes` is not the canonical encoding of an on-curve point and a scalar.
     pub fn from_compressed_bytes(bytes: [u8; 64]) -> eyre::Result<Self> {
+        // The split at byte 32 relies on 32-byte point and scalar encodings, which the
+        // canonicity check below enforces through `to_compressed_bytes`.
         let r = Affine::<C>::deserialize_with_mode(&bytes[0..32], Compress::Yes, Validate::No)?;
         eyre::ensure!(r.is_on_curve(), "signature nonce point is not on the curve");
         let s = C::ScalarField::deserialize_compressed(&bytes[32..64])?;

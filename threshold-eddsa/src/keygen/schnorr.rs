@@ -117,7 +117,7 @@ impl<C: CurveGroup> SchnorrZkProof<C> {
         );
 
         let v = (C::generator() * self.z) - self.big_r.0 - (*public * c);
-        // multiply by the cofactor
+        // multiply by the full cofactor of the curve (`COFACTOR`), which clears any small-order component
         v.mul_bigint(<C::Config as CurveConfig>::COFACTOR).is_zero()
     }
 }

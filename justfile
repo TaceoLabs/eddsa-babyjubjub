@@ -8,6 +8,7 @@ lint:
     # So we cd into the subcrate and run the checks as if it was standalone
     just lint-subcrate poseidon2
     just lint-subcrate eddsa
+    just lint-subcrate threshold-eddsa
     # ark-babyjubjub intentionally does not opt into the workspace lints
     just lint-subcrate ark-babyjubjub
 

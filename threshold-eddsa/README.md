@@ -67,8 +67,10 @@ feature flag, and both features are enabled by default:
 
 The crate builds with either feature alone or with neither. For each enabled
 curve, the modules `taceo_threshold_eddsa::babyjubjub` and
-`taceo_threshold_eddsa::jubjub` provide the aliases `Config`, `Session`,
-`SigShare`, `PartialCommitments`, `Commitments` and `KeyShare`.
+`taceo_threshold_eddsa::jubjub` provide the aliases `Config`, `BaseField`,
+`ScalarField`, `Affine`, `Curve`, `Session`, `SigShare`, `PartialCommitments`,
+`Commitments` and `KeyShare`. `Curve` is the projective curve type that
+distributed key generation and resharing are instantiated with.
 
 ```rust,ignore
 use taceo_threshold_eddsa::jubjub::{Session, PartialCommitments, Commitments, KeyShare};
@@ -340,8 +342,11 @@ these are old-committee indices, whereas `pk_shares` is keyed by new-party index
 ## Outputs and interoperability
 
 DKG and reshare return `keygen::finished::Finished<C>`, where `C` is the
-projective group of the curve: `ark_babyjubjub::EdwardsProjective` for Baby
-Jubjub and `ark_ed_on_bls12_381::EdwardsProjective` for Jubjub. Its `sk_share` can be converted into
+projective group of the curve, available as the alias `babyjubjub::Curve` or
+`jubjub::Curve` (`ark_babyjubjub::EdwardsProjective` for Baby Jubjub and
+`ark_ed_on_bls12_381::EdwardsProjective` for Jubjub); pass it as the type
+parameter when starting key generation (`keygen::round1::RoundOne<Curve>`) or
+resharing. Its `sk_share` can be converted into
 `key_share::DLogShareShamir` for signing by binding the share to its party
 ID, total party count, and threshold; `pk` and `pk_shares` supply the public
 values required for verification and identifiable abort.

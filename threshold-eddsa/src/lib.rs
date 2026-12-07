@@ -28,6 +28,10 @@ pub mod reshare;
 pub mod signer;
 #[cfg(test)]
 mod test_curves;
+#[cfg(all(test, feature = "babyjubjub"))]
+mod wire_format_babyjubjub;
+#[cfg(all(test, feature = "jubjub"))]
+mod wire_format_jubjub;
 
 pub use aggregator::EdDSACommitments;
 pub use error::{IdentifiableAbortError, MaliciousPartiesError};
@@ -39,6 +43,15 @@ pub use signer::{EdDSASession, EdDSASigShare, PartialEdDSACommitments};
 pub mod babyjubjub {
     /// The Baby Jubjub curve configuration.
     pub type Config = ark_babyjubjub::EdwardsConfig;
+    /// The base field of Baby Jubjub (the BN254 scalar field), the type of a message.
+    pub type BaseField = ark_babyjubjub::Fq;
+    /// The scalar field of Baby Jubjub, the field of the prime-order subgroup.
+    pub type ScalarField = ark_babyjubjub::Fr;
+    /// A Baby Jubjub point in affine coordinates.
+    pub type Affine = ark_babyjubjub::EdwardsAffine;
+    /// A Baby Jubjub point in projective coordinates, the curve type to pass to
+    /// [`crate::keygen`] and [`crate::reshare`].
+    pub type Curve = ark_babyjubjub::EdwardsProjective;
     /// A Baby Jubjub signing session, see [`crate::EdDSASession`].
     pub type Session = crate::EdDSASession<Config>;
     /// A Baby Jubjub signature share, see [`crate::EdDSASigShare`].
@@ -56,6 +69,15 @@ pub mod babyjubjub {
 pub mod jubjub {
     /// The Jubjub curve configuration.
     pub type Config = ark_ed_on_bls12_381::JubjubConfig;
+    /// The base field of Jubjub (the BLS12-381 scalar field), the type of a message.
+    pub type BaseField = ark_ed_on_bls12_381::Fq;
+    /// The scalar field of Jubjub, the field of the prime-order subgroup.
+    pub type ScalarField = ark_ed_on_bls12_381::Fr;
+    /// A Jubjub point in affine coordinates.
+    pub type Affine = ark_ed_on_bls12_381::EdwardsAffine;
+    /// A Jubjub point in projective coordinates, the curve type to pass to
+    /// [`crate::keygen`] and [`crate::reshare`].
+    pub type Curve = ark_ed_on_bls12_381::EdwardsProjective;
     /// A Jubjub signing session, see [`crate::EdDSASession`].
     pub type Session = crate::EdDSASession<Config>;
     /// A Jubjub signature share, see [`crate::EdDSASigShare`].
