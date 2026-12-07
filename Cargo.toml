@@ -3,6 +3,7 @@ resolver = "3"
 members = [
     "ark-babyjubjub",
     "eddsa-babyjubjub",
+    "poseidon",
     "poseidon2",
     "threshold-eddsa-babyjubjub",
 ]

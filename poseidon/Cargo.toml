@@ -1,0 +1,43 @@
+[package]
+name = "taceo-poseidon"
+version = "0.1.0"
+edition.workspace = true
+rust-version.workspace = true
+description = "Poseidon permutation for the BN254 and BLS12-381 scalar fields."
+readme = "./README.md"
+repository.workspace = true
+license.workspace = true
+publish = true
+
+[package.metadata.cargo-all-features]
+always_include_features = ["bn254"]
+max_combination_size = 1
+
+[[bench]]
+harness = false
+name = "poseidon"
+required-features = ["full"]
+
+[dependencies]
+ark-bls12-381 = { workspace = true, optional = true }
+ark-bn254 = { workspace = true, optional = true }
+ark-ff.workspace = true
+
+[dev-dependencies]
+criterion = "0.8"
+ark-std = { workspace = true, features = ["getrandom", "std"] }
+
+[features]
+default = ["full"]
+bls12-381 = ["dep:ark-bls12-381"]
+bn254 = ["dep:ark-bn254"]
+full = ["bls12-381", "bn254", "t2", "t3", "t4", "t8", "t12", "t16"]
+t2 = []
+t3 = []
+t4 = []
+t8 = []
+t12 = []
+t16 = []
+
+[lints]
+workspace = true
