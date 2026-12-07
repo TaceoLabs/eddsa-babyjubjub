@@ -3,7 +3,7 @@ name = "taceo-poseidon2"
 version = "0.3.1"
 edition.workspace = true
 rust-version.workspace = true
-description = "Poseidon2 permutation for BN254 curve."
+description = "Poseidon2 permutation for the BN254 and BLS12-381 scalar fields."
 readme = "./README.md"
 repository.workspace = true
 license.workspace = true
@@ -19,6 +19,7 @@ name = "poseidon2"
 required-features = ["full"]
 
 [dependencies]
+ark-bls12-381 = { workspace = true, optional = true }
 ark-bn254 = { workspace = true, optional = true }
 ark-ff.workspace = true
 ark-std = { workspace = true, features = ["getrandom", "std"] }
@@ -29,8 +30,9 @@ criterion = "0.8"
 
 [features]
 default = ["full"]
+bls12-381 = ["dep:ark-bls12-381"]
 bn254 = ["dep:ark-bn254"]
-full = ["bn254", "t2", "t3", "t4", "t8", "t12", "t16"]
+full = ["bls12-381", "bn254", "t2", "t3", "t4", "t8", "t12", "t16"]
 t2 = []
 t3 = []
 t4 = []

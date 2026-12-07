@@ -205,9 +205,9 @@ pub fn permutation_in_place(state: &mut [ark_bn254::Fr; 8]) {
 #[cfg(test)]
 mod tests {
 
-    use crate::bn254::{
-        t8::POSEIDON2_BN254_T8_PARAMS,
-        test::{TESTRUNS, poseidon2_consistent_perm, poseidon2_kat},
+    use crate::{
+        bn254::t8::POSEIDON2_BN254_T8_PARAMS,
+        test_utils::{TESTRUNS, poseidon2_consistent_perm, poseidon2_kat},
     };
     use std::str::FromStr;
 
