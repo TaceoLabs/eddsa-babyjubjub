@@ -8,12 +8,17 @@ use ark_ff::MontFp;
 
 type Scalar = ark_bn254::Fr;
 
-const T: usize = 8;
-const D: u64 = 5;
-const ROUNDS_F: usize = 8;
-const ROUNDS_P: usize = 57;
+/// The state size of the permutation.
+pub const T: usize = 8;
+/// The degree of the S-box.
+pub const D: u64 = 5;
+/// The number of external (full) rounds, half of which are applied at the beginning and half at the end.
+pub const ROUNDS_F: usize = 8;
+/// The number of internal (partial) rounds.
+pub const ROUNDS_P: usize = 57;
 
-const MAT_DIAG_M_1: [Scalar; T] = [
+/// The diagonal of the `T x T` matrix of the internal rounds. Each element is taken minus 1.
+pub const MAT_DIAG_M_1: [Scalar; T] = [
     MontFp!("2600766909924179814780409961696866414079699656430070499803459729017893381997"),
     MontFp!("19293363242678774625215171492393209093707286181479006293654394057747218353607"),
     MontFp!("21414786808156610356356451480905960406647514095406216853368573063004475600640"),
@@ -23,7 +28,8 @@ const MAT_DIAG_M_1: [Scalar; T] = [
     MontFp!("5648186893216350474836221186116590993767413676065426352255299742021094533501"),
     MontFp!("20725344080263893594397636575905698660034655258256134536883719628954264697683"),
 ];
-const EXTERNAL_RC: [[Scalar; T]; ROUNDS_F] = [
+/// The round constants of the external rounds.
+pub const EXTERNAL_RC: [[Scalar; T]; ROUNDS_F] = [
     // First external
     [
         MontFp!("6185971855411162074766697458123925010627072312280999677222289477835083549712"),
@@ -107,7 +113,8 @@ const EXTERNAL_RC: [[Scalar; T]; ROUNDS_F] = [
         MontFp!("18431340421928355300525524951433557706589672910809779800785717952222821195818"),
     ],
 ];
-const INTERNAL_RC: [Scalar; ROUNDS_P] = [
+/// The round constants of the internal rounds.
+pub const INTERNAL_RC: [Scalar; ROUNDS_P] = [
     MontFp!("6166723764694833450065648388287046364167891638525417061490992373344049817434"),
     MontFp!("9660957876566304791647061793381893618609927508490703828146231697132980821342"),
     MontFp!("2409949786246037446652375787354573125031904848168216907230058300593174293558"),

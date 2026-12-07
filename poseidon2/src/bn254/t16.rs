@@ -8,12 +8,17 @@ use crate::perm::Poseidon2Permutation;
 
 type Scalar = ark_bn254::Fr;
 
-const T: usize = 16;
-const D: u64 = 5;
-const ROUNDS_F: usize = 8;
-const ROUNDS_P: usize = 57;
+/// The state size of the permutation.
+pub const T: usize = 16;
+/// The degree of the S-box.
+pub const D: u64 = 5;
+/// The number of external (full) rounds, half of which are applied at the beginning and half at the end.
+pub const ROUNDS_F: usize = 8;
+/// The number of internal (partial) rounds.
+pub const ROUNDS_P: usize = 57;
 
-const MAT_DIAG_M_1: [Scalar; T] = [
+/// The diagonal of the `T x T` matrix of the internal rounds. Each element is taken minus 1.
+pub const MAT_DIAG_M_1: [Scalar; T] = [
     MontFp!("17461193844262917474612567088085379324070839178292191635138288935422708377828"),
     MontFp!("21859865839500437219873506368375028700019600636763215072666856541906543517155"),
     MontFp!("657423723627838280600552843980047801156792992383720162490137927443885612996"),
@@ -31,7 +36,8 @@ const MAT_DIAG_M_1: [Scalar; T] = [
     MontFp!("17548321789729059645626426125399684237518653561749684204351298200880324597729"),
     MontFp!("12496388740790921252273145551080917351839384075472621179672177841761393688014"),
 ];
-const EXTERNAL_RC: [[Scalar; T]; ROUNDS_F] = [
+/// The round constants of the external rounds.
+pub const EXTERNAL_RC: [[Scalar; T]; ROUNDS_F] = [
     // First external
     [
         MontFp!("7987508670305577132467175719839098676114873458512853854612810620998666595583"),
@@ -179,7 +185,8 @@ const EXTERNAL_RC: [[Scalar; T]; ROUNDS_F] = [
         MontFp!("7832487555493762303358544193348956815233686901841649713063698970403681802113"),
     ],
 ];
-const INTERNAL_RC: [Scalar; ROUNDS_P] = [
+/// The round constants of the internal rounds.
+pub const INTERNAL_RC: [Scalar; ROUNDS_P] = [
     MontFp!("6815126499856609672222254042135780832357912225575034785912608291432260232898"),
     MontFp!("19646638830255621667048617952591606101396134625966867452105978140921616739655"),
     MontFp!("11302138239612418360180855820394166113153931161226392355253979303164992468696"),
