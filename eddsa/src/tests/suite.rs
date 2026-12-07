@@ -6,6 +6,7 @@ use crate::{
 };
 use ark_ec::{AffineRepr, CurveGroup};
 use ark_ff::{One, UniformRand, Zero};
+use ark_serialize::CanonicalSerialize;
 use rand::Rng;
 use std::str::FromStr;
 
@@ -169,4 +170,67 @@ fn test_serde_rejects_off_curve_r() {
     let json = r#"{"r":["1","1"],"s":"1"}"#;
     let parsed: Result<Signature, _> = serde_json::from_str(json);
     assert!(parsed.is_err(), "R not on the curve must be rejected");
+}
+
+#[test]
+fn identity_public_key_does_not_verify() {
+    let mut rng = rand::thread_rng();
+    let message = BaseField::rand(&mut rng);
+    // With `pk = O` the equation `8(sG - R - c * pk) = 0` reduces to `8(sG - R) = 0`, so
+    // `R = tG, s = t` would verify for any message if the identity were not rejected.
+    let t = ScalarField::rand(&mut rng);
+    let signature = Signature {
+        r: (Affine::generator() * t).into_affine(),
+        s: t,
+    };
+    let identity = PublicKey { pk: Affine::zero() };
+    assert!(
+        !identity.verify(message, &signature),
+        "the identity must be rejected as a public key"
+    );
+}
+
+#[test]
+fn binary_serde_roundtrip() {
+    let mut rng = rand::thread_rng();
+    let sk = PrivateKey::random(&mut rng);
+    let pk = sk.public();
+    let signature = sk.sign(BaseField::rand(&mut rng));
+
+    let mut buf = Vec::new();
+    ciborium::into_writer(&pk, &mut buf).expect("public key serializes");
+    let pk_prime: PublicKey = ciborium::from_reader(buf.as_slice()).expect("bytes deserialize");
+    assert_eq!(pk, pk_prime, "public key should roundtrip through CBOR");
+
+    let mut buf = Vec::new();
+    ciborium::into_writer(&signature, &mut buf).expect("signature serializes");
+    let signature_prime: Signature =
+        ciborium::from_reader(buf.as_slice()).expect("bytes deserialize");
+    assert_eq!(
+        signature, signature_prime,
+        "signature should roundtrip through CBOR"
+    );
+}
+
+#[test]
+fn compressed_sizes() {
+    let mut rng = rand::thread_rng();
+    let sk = PrivateKey::random(&mut rng);
+    let pk = sk.public();
+    let signature = sk.sign(BaseField::rand(&mut rng));
+
+    assert_eq!(
+        pk.pk.compressed_size(),
+        32,
+        "a compressed point must take 32 bytes"
+    );
+    assert_eq!(
+        signature.r.compressed_size() + signature.s.compressed_size(),
+        64,
+        "a compressed signature must take 64 bytes"
+    );
+    pk.to_compressed_bytes().expect("public key serializes");
+    signature
+        .to_compressed_bytes()
+        .expect("signature serializes");
 }

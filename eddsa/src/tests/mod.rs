@@ -22,8 +22,90 @@ mod babyjubjub {
     }
 
     #[path = "suite.rs"]
+    #[allow(
+        clippy::duplicate_mod,
+        reason = "the shared suite is mounted once per enabled curve"
+    )]
     pub(super) mod suite;
 }
 
 #[cfg(feature = "babyjubjub")]
 mod babyjubjub_kat;
+
+#[cfg(feature = "jubjub")]
+#[path = "."]
+mod jubjub {
+    mod curve {
+        #![allow(
+            dead_code,
+            reason = "not every curve alias is used by the shared suite"
+        )]
+        pub(super) type Config = ark_ed_on_bls12_381::JubjubConfig;
+        pub(super) type Curve = ark_ed_on_bls12_381::EdwardsProjective;
+        pub(super) type Affine = ark_ed_on_bls12_381::EdwardsAffine;
+        pub(super) type BaseField = ark_ed_on_bls12_381::Fq;
+        pub(super) type ScalarField = ark_ed_on_bls12_381::Fr;
+    }
+
+    #[path = "suite.rs"]
+    #[allow(
+        clippy::duplicate_mod,
+        reason = "the shared suite is mounted once per enabled curve"
+    )]
+    pub(super) mod suite;
+}
+
+#[cfg(feature = "jubjub")]
+mod jubjub_kat;
+
+/// Bytes produced on one curve must never verify on the other: parsing either fails or the
+/// parsed signature does not verify.
+#[cfg(all(feature = "babyjubjub", feature = "jubjub"))]
+#[test]
+fn cross_curve_bytes_do_not_verify() {
+    use crate::{babyjubjub, jubjub};
+
+    for i in 0..50u8 {
+        let seed = [i; 32];
+
+        // Baby Jubjub -> Jubjub
+        let sk = babyjubjub::PrivateKey::from_bytes(seed);
+        let signature = sk
+            .sign(ark_babyjubjub::Fq::from(42u64))
+            .to_compressed_bytes()
+            .expect("signature serializes");
+        let pk = sk
+            .public()
+            .to_compressed_bytes()
+            .expect("public key serializes");
+        if let (Ok(signature), Ok(pk)) = (
+            jubjub::Signature::from_compressed_bytes(signature),
+            jubjub::PublicKey::from_compressed_bytes(pk),
+        ) {
+            assert!(
+                !pk.verify(ark_ed_on_bls12_381::Fq::from(42u64), &signature),
+                "Baby Jubjub signature bytes must not verify on Jubjub (seed {i})"
+            );
+        }
+
+        // Jubjub -> Baby Jubjub
+        let sk = jubjub::PrivateKey::from_bytes(seed);
+        let signature = sk
+            .sign(ark_ed_on_bls12_381::Fq::from(42u64))
+            .to_compressed_bytes()
+            .expect("signature serializes");
+        let pk = sk
+            .public()
+            .to_compressed_bytes()
+            .expect("public key serializes");
+        if let (Ok(signature), Ok(pk)) = (
+            babyjubjub::Signature::from_compressed_bytes(signature),
+            babyjubjub::PublicKey::from_compressed_bytes(pk),
+        ) {
+            assert!(
+                !pk.verify(ark_babyjubjub::Fq::from(42u64), &signature),
+                "Jubjub signature bytes must not verify on Baby Jubjub (seed {i})"
+            );
+        }
+    }
+}

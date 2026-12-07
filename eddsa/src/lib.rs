@@ -1,7 +1,8 @@
 //! `EdDSA` signatures over twisted Edwards curves, using Poseidon2 as the internal hash function for the Fiat-Shamir transform.
 //!
 //! The curve is selected by a type parameter implementing [`EdDSACurve`]. Enable the
-//! `babyjubjub` feature (on by default) for Baby Jubjub, see the `babyjubjub` module.
+//! `babyjubjub` feature for Baby Jubjub (see the `babyjubjub` module) and the `jubjub` feature
+//! for Jubjub (see the `jubjub` module). Both are on by default.
 
 mod curve;
 pub mod point_serde;
@@ -29,6 +30,22 @@ pub mod babyjubjub {
     /// A Baby Jubjub `EdDSA` public key.
     pub type PublicKey = crate::EdDSAPublicKey<Config>;
     /// A Baby Jubjub `EdDSA` signature.
+    pub type Signature = crate::EdDSASignature<Config>;
+}
+
+/// `EdDSA` over the Jubjub curve.
+///
+/// Scalar multiplication on Jubjub is variable time, see the [`EdDSACurve`] implementation for
+/// [`ark_ed_on_bls12_381::JubjubConfig`].
+#[cfg(feature = "jubjub")]
+pub mod jubjub {
+    /// The Jubjub curve configuration.
+    pub type Config = ark_ed_on_bls12_381::JubjubConfig;
+    /// A Jubjub `EdDSA` private key.
+    pub type PrivateKey = crate::EdDSAPrivateKey<Config>;
+    /// A Jubjub `EdDSA` public key.
+    pub type PublicKey = crate::EdDSAPublicKey<Config>;
+    /// A Jubjub `EdDSA` signature.
     pub type Signature = crate::EdDSASignature<Config>;
 }
 
@@ -361,7 +378,34 @@ pub fn challenge_hash<C: EdDSACurve>(
     ])[1]
 }
 
-/// This is just a modular reduction. We show in the docs why this does not introduce a bias when applied to a uniform element of the base field.
+/// Reduces a base field element modulo the scalar field order.
+///
+/// This is used only to turn the Fiat-Shamir challenge into a scalar, never for nonces or
+/// secret keys. Its input is a Poseidon2 output, modelled as uniform in the base field, and the
+/// reduction keeps the result statistically close to uniform in the scalar field, as shown below.
+///
+/// Let `q` be the base field modulus and `r` the prime subgroup order (the scalar field
+/// modulus), and write `q = k * r + d` with `0 <= d < r`. Reducing a uniform element of
+/// `[0, q)` modulo `r` hits the `d` smallest residues `k + 1` times and all others `k` times,
+/// so the statistical distance to the uniform distribution on `[0, r)` is
+/// `d * (r - d) / (q * r) <= min(d, r - d) / q`.
+///
+/// By Hasse's theorem the group order `h * r` satisfies `|h * r - (q + 1)| <= 2 * sqrt(q)` for
+/// any cofactor `h`, so `q` is within `2 * sqrt(q) + 1` of a multiple of `r`. Hence
+/// `min(d, r - d) <= 2 * sqrt(q) + 1` and the distance is at most `(2 * sqrt(q) + 1) / q`,
+/// about `2 / sqrt(q)`. This holds for every curve and cofactor; for a base field of about
+/// 254 bits it is below `2^-125`. The only requirement this function puts on an [`EdDSACurve`]
+/// implementation is therefore a large enough base field.
+///
+/// Worked examples for the supported curves, both with cofactor `h = 8` and computed from the
+/// actual moduli:
+///
+/// - Baby Jubjub: `q` is the BN254 scalar field order (254 bits), `r` has 251 bits, `k = 7`
+///   and `r - d = 8r - q = 66147376852503729903521101011770488711` (126 bits), giving a
+///   distance of about `2^-127.96`.
+/// - Jubjub: `q` is the BLS12-381 scalar field order (255 bits), `r` has 252 bits, so
+///   `q ≈ 8r`: `k = 8` and `d = q mod r = 43182373549099571680785400801115150921` (126 bits),
+///   giving a distance of about `2^-129.8`.
 #[must_use]
 pub fn convert_base_to_scalar<C: EdDSACurve>(f: C::BaseField) -> C::ScalarField {
     let bytes = f.into_bigint().to_bytes_le();

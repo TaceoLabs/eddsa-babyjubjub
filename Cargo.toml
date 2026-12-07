@@ -19,6 +19,7 @@ ark-bls12-381 = "0.6"
 ark-bn254 = "0.6"
 ark-curve-constraint-tests = "0.6"
 ark-ec = { version = "0.6", default-features = false }
+ark-ed-on-bls12-381 = { version = "0.6", default-features = false }
 ark-ff = { version = "0.6", default-features = false }
 ark-groth16 = { version = "0.6", default-features = false }
 ark-r1cs-std = { version = "0.6", default-features = false }

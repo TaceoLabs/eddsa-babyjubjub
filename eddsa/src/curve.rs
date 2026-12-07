@@ -19,3 +19,15 @@ impl EdDSACurve for ark_babyjubjub::EdwardsConfig {
         poseidon2::bn254::t8::permutation(&state)
     }
 }
+
+/// Jubjub, the twisted Edwards curve over the BLS12-381 scalar field.
+///
+/// Scalar multiplication on Jubjub is variable time: `ark-ed-on-bls12-381` uses the arkworks
+/// default implementation, so the running time of signing and key derivation depends on the
+/// secret scalars.
+#[cfg(feature = "jubjub")]
+impl EdDSACurve for ark_ed_on_bls12_381::JubjubConfig {
+    fn poseidon2_t8(state: [Self::BaseField; 8]) -> [Self::BaseField; 8] {
+        poseidon2::bls12_381::t8::permutation(&state)
+    }
+}
