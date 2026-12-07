@@ -6,6 +6,7 @@ lint:
     cargo fmt --all -- --check
     # We do these standalone checks to not have wrong passes due to workspace dependencies
     # So we cd into the subcrate and run the checks as if it was standalone
+    just lint-subcrate poseidon
     just lint-subcrate poseidon2
     just lint-subcrate eddsa-babyjubjub
     # ark-babyjubjub intentionally does not opt into the workspace lints

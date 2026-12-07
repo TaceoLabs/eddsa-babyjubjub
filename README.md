@@ -8,6 +8,7 @@ These signatures are friendly to verify in SNARK systems working over the BN254 
 * `ark-babyjubjub`: Arkworks implementation of the BabyJubJub curve.
 * `ark-serde-compat`: A few helper functions for serializing arkworks types with serde.
 * `eddsa-babyjubjub`: An implementation of EdDSA over the BabyJubJub curve.
+* `poseidon`: An implementation of the original SNARK-friendly Poseidon permutation over the BN254 and BLS12-381 scalar fields.
 * `poseidon2`: An implementation of the SNARK-friendly Poseidon2 hash function over the BN254 and BLS12-381 scalar fields.
 * `threshold-eddsa-babyjubjub`: A threshold implementation of `eddsa-babyjubjub` using Frost3.
 
