@@ -8,14 +8,20 @@ use crate::perm::Poseidon2Permutation;
 
 type Scalar = ark_bn254::Fr;
 
-const T: usize = 2;
-const D: u64 = 5;
-const ROUNDS_F: usize = 8;
-const ROUNDS_P: usize = 56;
+/// The state size of the permutation.
+pub const T: usize = 2;
+/// The degree of the S-box.
+pub const D: u64 = 5;
+/// The number of external (full) rounds, half of which are applied at the beginning and half at the end.
+pub const ROUNDS_F: usize = 8;
+/// The number of internal (partial) rounds.
+pub const ROUNDS_P: usize = 56;
 
-const MAT_DIAG_M_1: [Scalar; T] = [MontFp!("1"), MontFp!("2")];
+/// The diagonal of the `T x T` matrix of the internal rounds. Each element is taken minus 1.
+pub const MAT_DIAG_M_1: [Scalar; T] = [MontFp!("1"), MontFp!("2")];
 
-const EXTERNAL_RC: [[Scalar; T]; ROUNDS_F] = [
+/// The round constants of the external rounds.
+pub const EXTERNAL_RC: [[Scalar; T]; ROUNDS_F] = [
     // First external
     [
         MontFp!("4417881134626180770308697923359573201005643519861877412381846989312604493735"),
@@ -51,7 +57,8 @@ const EXTERNAL_RC: [[Scalar; T]; ROUNDS_F] = [
         MontFp!("6422235064906823218421386871122109085799298052314922856340127798647926126490"),
     ],
 ];
-const INTERNAL_RC: [Scalar; ROUNDS_P] = [
+/// The round constants of the internal rounds.
+pub const INTERNAL_RC: [Scalar; ROUNDS_P] = [
     MontFp!("1050793453380762984940163090920066886770841063557081906093018330633089036729"),
     MontFp!("10665495010329663932664894101216428400933984666065399374198502106997623173873"),
     MontFp!("19965634623406616956648724894636666805991993496469370618546874926025059150737"),

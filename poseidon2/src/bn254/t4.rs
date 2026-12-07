@@ -7,18 +7,24 @@ use ark_ff::MontFp;
 
 type Scalar = ark_bn254::Fr;
 
-const T: usize = 4;
-const D: u64 = 5;
-const ROUNDS_F: usize = 8;
-const ROUNDS_P: usize = 56;
+/// The state size of the permutation.
+pub const T: usize = 4;
+/// The degree of the S-box.
+pub const D: u64 = 5;
+/// The number of external (full) rounds, half of which are applied at the beginning and half at the end.
+pub const ROUNDS_F: usize = 8;
+/// The number of internal (partial) rounds.
+pub const ROUNDS_P: usize = 56;
 
-const MAT_DIAG_M_1: [Scalar; T] = [
+/// The diagonal of the `T x T` matrix of the internal rounds. Each element is taken minus 1.
+pub const MAT_DIAG_M_1: [Scalar; T] = [
     MontFp!("7626475329478847982857743246276194948757851985510858890691733676098590062311"),
     MontFp!("5498568565063849786384470689962419967523752476452646391422913716315471115275"),
     MontFp!("148936322117705719734052984176402258788283488576388928671173547788498414613"),
     MontFp!("15456385653678559339152734484033356164266089951521103188900320352052358038155"),
 ];
-const EXTERNAL_RC: [[Scalar; T]; ROUNDS_F] = [
+/// The round constants of the external rounds.
+pub const EXTERNAL_RC: [[Scalar; T]; ROUNDS_F] = [
     // First external
     [
         MontFp!("11633431549750490989983886834189948010834808234699737327785600195936805266405"),
@@ -70,7 +76,8 @@ const EXTERNAL_RC: [[Scalar; T]; ROUNDS_F] = [
         MontFp!("10582332261829184460912611488470654685922576576939233092337240630493625631748"),
     ],
 ];
-const INTERNAL_RC: [Scalar; ROUNDS_P] = [
+/// The round constants of the internal rounds.
+pub const INTERNAL_RC: [Scalar; ROUNDS_P] = [
     MontFp!("5624865188680173294191042415227598609140934495743721047183803859030618890703"),
     MontFp!("8228252753786907198149068514193371173033070694924002912950645971088002709521"),
     MontFp!("17586714789554691446538331362711502394998837215506284064347036653995353304693"),

@@ -8,12 +8,17 @@ use ark_ff::MontFp;
 
 type Scalar = ark_bn254::Fr;
 
-const T: usize = 12;
-const D: u64 = 5;
-const ROUNDS_F: usize = 8;
-const ROUNDS_P: usize = 57;
+/// The state size of the permutation.
+pub const T: usize = 12;
+/// The degree of the S-box.
+pub const D: u64 = 5;
+/// The number of external (full) rounds, half of which are applied at the beginning and half at the end.
+pub const ROUNDS_F: usize = 8;
+/// The number of internal (partial) rounds.
+pub const ROUNDS_P: usize = 57;
 
-const MAT_DIAG_M_1: [Scalar; T] = [
+/// The diagonal of the `T x T` matrix of the internal rounds. Each element is taken minus 1.
+pub const MAT_DIAG_M_1: [Scalar; T] = [
     MontFp!("14804622731781512696315576582558312858161903712635910682897757905715135991802"),
     MontFp!("13948676545401675136823212162324890658477290502324631730554743853762568560562"),
     MontFp!("18573945917483589497580334056423642197266945436605123523601079880465846030150"),
@@ -27,7 +32,8 @@ const MAT_DIAG_M_1: [Scalar; T] = [
     MontFp!("16755349246413946936913638721573146693430716144231560475461408084466563751252"),
     MontFp!("3939321505976049480393056585428904569429609899121334816629096895692522663479"),
 ];
-const EXTERNAL_RC: [[Scalar; T]; ROUNDS_F] = [
+/// The round constants of the external rounds.
+pub const EXTERNAL_RC: [[Scalar; T]; ROUNDS_F] = [
     // First external
     [
         MontFp!("6903748691281949776257419107022191442020379352332263545405638070999458534964"),
@@ -143,7 +149,8 @@ const EXTERNAL_RC: [[Scalar; T]; ROUNDS_F] = [
         MontFp!("8103602522982880928802542314852125940162832417178464908231504954116128115517"),
     ],
 ];
-const INTERNAL_RC: [Scalar; ROUNDS_P] = [
+/// The round constants of the internal rounds.
+pub const INTERNAL_RC: [Scalar; ROUNDS_P] = [
     MontFp!("21621161423990439140094771006446244608167034030613875972344666229505053544606"),
     MontFp!("18778187750426709050921820541006113407528252324413744171103577067551793534457"),
     MontFp!("16213362679445344130659546092032994232806761198156474662334286932445562409821"),
