@@ -3,6 +3,10 @@
 //! The curve is selected by a type parameter implementing [`EdDSACurve`]. Enable the
 //! `babyjubjub` feature for Baby Jubjub (see the `babyjubjub` module) and the `jubjub` feature
 //! for Jubjub (see the `jubjub` module). Both are on by default.
+//!
+//! Side channels: Baby Jubjub scalar multiplication uses the Montgomery ladder of
+//! `taceo-ark-babyjubjub`, a best-effort mitigation rather than a constant-time guarantee. Jubjub
+//! uses the variable-time default of `ark-ed-on-bls12-381`.
 
 mod curve;
 pub mod point_serde;
