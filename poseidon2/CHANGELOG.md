@@ -2,6 +2,19 @@
 
 ## [Unreleased]
 
+## [0.3.2](https://github.com/TaceoLabs/eddsa-babyjubjub/compare/taceo-poseidon2-v0.3.1...taceo-poseidon2-v0.3.2)
+
+### ⛰️ Features
+
+
+- *(poseidon2)* Add BLS12-381 parameters for t2, t3, t4, t8, t12, t16 - ([157cc34](https://github.com/TaceoLabs/eddsa-babyjubjub/commit/157cc343bdf798388469bac13923c5506a0e862f))
+
+### ⚙️ Miscellaneous Tasks
+
+
+- Poseidon2 parameters are now public - ([1e331a6](https://github.com/TaceoLabs/eddsa-babyjubjub/commit/1e331a6ea796b0a3650a0b48581b5117ca8e2a4b))
+
+
 ## [0.3.1](https://github.com/TaceoLabs/eddsa-babyjubjub/compare/taceo-poseidon2-v0.3.0...taceo-poseidon2-v0.3.1)
 
 ### ⚙️ Miscellaneous Tasks
